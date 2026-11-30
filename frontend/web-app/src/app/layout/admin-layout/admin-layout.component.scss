@@ -4,9 +4,13 @@
 
 .workspace-sider {
   background: #191311 !important;
-  display: flex;
-  flex-direction: column;
   border-right: 1px solid rgba(255, 255, 255, 0.08);
+
+  ::ng-deep .ant-layout-sider-children {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
 }
 
 .sider-brand {
@@ -53,8 +57,15 @@
 
 .sider-menu {
   background: transparent !important;
-  padding: 12px 10px;
+  padding: 14px 12px;
   flex: 1;
+  overflow-y: auto;
+
+  ::ng-deep .ant-menu-item-selected {
+    background-color: var(--accent-crimson) !important;
+    color: #fff !important;
+    font-weight: 600;
+  }
 }
 
 .sider-menu-item {
@@ -64,17 +75,30 @@
 }
 
 .sider-footer {
-  padding: 16px 18px;
+  padding: 14px 16px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.back-public-link {
-  color: #cbbdb6;
+.back-public-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e8ded7;
   font-size: 13px;
+  font-weight: 600;
   text-decoration: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 
   &:hover {
-    color: var(--accent-gold);
+    background: rgba(255, 255, 255, 0.12);
+    border-color: var(--accent-gold);
+    color: #fff;
   }
 }
 
@@ -86,6 +110,7 @@
   background: #fff;
   padding: 0 28px;
   height: 64px;
+  line-height: normal;
   display: flex;
   align-items: center;
   justify-content: space-between;
