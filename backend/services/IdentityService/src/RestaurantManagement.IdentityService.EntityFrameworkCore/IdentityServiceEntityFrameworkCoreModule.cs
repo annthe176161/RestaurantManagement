@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Volo.Abp.EntityFrameworkCore;
 using Volo.Abp.EntityFrameworkCore.SqlServer;
 using Volo.Abp.Identity.EntityFrameworkCore;
@@ -18,6 +19,12 @@ public class IdentityServiceEntityFrameworkCoreModule : AbpModule
 {
     public override void ConfigureServices(ServiceConfigurationContext context)
     {
+        context.Services.AddAbpDbContext<IdentityServiceDbContext>(options =>
+        {
+            options.ReplaceDbContext<IIdentityDbContext>();
+            options.AddDefaultRepositories(includeAllEntities: true);
+        });
+
         Configure<AbpDbContextOptions>(options =>
         {
             options.UseSqlServer();

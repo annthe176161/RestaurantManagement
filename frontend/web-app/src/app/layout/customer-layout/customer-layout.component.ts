@@ -8,6 +8,7 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzTagModule } from 'ng-zorro-antd/tag';
+import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
   selector: 'app-customer-layout',
@@ -28,12 +29,14 @@ import { NzTagModule } from 'ng-zorro-antd/tag';
 })
 export class CustomerLayoutComponent {
   isLoginModalOpen = false;
+  isLoggingIn = false;
   showBackToTop = false;
   selectedLang = 'vi';
   loginUsername = '';
   loginPassword = '';
 
   constructor(
+    public readonly auth: AuthService,
     private readonly message: NzMessageService,
     private readonly router: Router
   ) {}
@@ -60,10 +63,30 @@ export class CustomerLayoutComponent {
       this.message.warning('Vui lòng nhập tên đăng nhập và mật khẩu.');
       return;
     }
-    this.message.info(
-      'AuthServer (IdentityService + OpenIddict) sẽ được kết nối ở bước tiếp theo!'
-    );
-    this.isLoginModalOpen = false;
+
+    this.isLoggingIn = true;
+    this.auth.login(this.loginUsername.trim(), this.loginPassword).subscribe({
+      next: (res) => {
+        this.isLoggingIn = false;
+        this.isLoginModalOpen = false;
+        this.loginPassword = '';
+        const roleLabel = this.auth.getRoleLabel(res.roles?.[0]);
+        this.message.success(
+          `Xin chào ${res.name || res.userName}${roleLabel ? ` (${roleLabel})` : ''}!`
+        );
+      },
+      error: (err) => {
+        this.isLoggingIn = false;
+        const msg =
+          err?.error?.message ?? 'Đăng nhập thất bại. Vui lòng kiểm tra lại tài khoản.';
+        this.message.error(msg);
+      }
+    });
+  }
+
+  logout(): void {
+    this.auth.logout();
+    this.message.info('Đã đăng xuất.');
   }
 
   scrollTo(sectionId: string): void {

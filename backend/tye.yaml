@@ -6,6 +6,12 @@ services:
       - protocol: http
         port: 5000
 
+  - name: identity-service
+    project: services/IdentityService/src/RestaurantManagement.IdentityService.HttpApi.Host/RestaurantManagement.IdentityService.HttpApi.Host.csproj
+    bindings:
+      - protocol: http
+        port: 5001
+
   - name: branch-service
     project: services/BranchService/src/RestaurantManagement.BranchService.HttpApi.Host/RestaurantManagement.BranchService.HttpApi.Host.csproj
     bindings:

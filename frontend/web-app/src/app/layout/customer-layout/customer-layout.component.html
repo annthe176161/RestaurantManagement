@@ -23,13 +23,25 @@
         <nz-option nzValue="en" nzLabel="EN"></nz-option>
       </nz-select>
 
-      <button
-        nz-button
-        nzType="default"
-        class="btn-outline"
-        (click)="openLoginModal()">
-        Đăng nhập
-      </button>
+      @if (auth.currentUser(); as user) {
+        <nz-tag nzColor="volcano">{{ auth.getRoleLabel(user.roles[0]) }}</nz-tag>
+        <span class="user-display-name">{{ user.name || user.userName }}</span>
+        <button
+          nz-button
+          nzType="default"
+          class="btn-outline"
+          (click)="logout()">
+          Đăng xuất
+        </button>
+      } @else {
+        <button
+          nz-button
+          nzType="default"
+          class="btn-outline"
+          (click)="openLoginModal()">
+          Đăng nhập
+        </button>
+      }
 
       <button
         nz-button
@@ -112,7 +124,12 @@
 
       <div class="form-field">
         <label>Mật khẩu</label>
-        <input nz-input type="password" [(ngModel)]="loginPassword" placeholder="Nhập mật khẩu..." />
+        <input
+          nz-input
+          type="password"
+          [(ngModel)]="loginPassword"
+          placeholder="Nhập mật khẩu..."
+          (keyup.enter)="submitLogin()" />
       </div>
 
       <button
@@ -120,6 +137,7 @@
         nzType="primary"
         nzBlock
         class="btn-crimson"
+        [nzLoading]="isLoggingIn"
         (click)="submitLogin()">
         Đăng nhập
       </button>
