@@ -23,23 +23,31 @@
   </div>
 
   <div class="schedule-toolbar">
-    <div class="week-nav">
-      <button nz-button nzType="default" (click)="changeWeek(-7)">← Tuần trước</button>
+    <div class="week-nav-group">
+      <button type="button" class="week-nav-btn" (click)="changeWeek(-7)">
+        <span class="nav-arrow">‹</span>
+        <span>Tuần trước</span>
+      </button>
       <div class="week-range-pill">{{ weekRangeLabel() }}</div>
-      <button nz-button nzType="default" (click)="changeWeek(7)">Tuần sau →</button>
-      <button nz-button nzType="link" (click)="goToCurrentWeek()">Tuần này</button>
+      <button type="button" class="week-nav-btn" (click)="changeWeek(7)">
+        <span>Tuần sau</span>
+        <span class="nav-arrow">›</span>
+      </button>
+      <button type="button" class="week-today-btn" (click)="goToCurrentWeek()">
+        Tuần này
+      </button>
     </div>
 
     <div class="filter-group">
       <input
         nz-input
+        nzSize="large"
         [(ngModel)]="searchKeyword"
         placeholder="Tìm tên hoặc mã NV..."
         class="search-input" />
-      <nz-select [(ngModel)]="selectedPosition" class="position-select">
+      <nz-select [(ngModel)]="selectedPosition" nzSize="large" class="position-select">
         <nz-option nzValue="ALL" nzLabel="Tất cả bộ phận"></nz-option>
-        <nz-option nzValue="Quản lý" nzLabel="Quản lý"></nz-option>
-        <nz-option nzValue="Nhân viên ngoài" nzLabel="Nhân viên ngoài"></nz-option>
+        <nz-option nzValue="Phục vụ" nzLabel="Phục vụ"></nz-option>
         <nz-option nzValue="Bếp" nzLabel="Bếp"></nz-option>
       </nz-select>
     </div>
@@ -216,8 +224,7 @@
       <div class="form-field">
         <label>Bộ phận</label>
         <nz-select [(ngModel)]="newEmpPosition" nzSize="large">
-          <nz-option [nzValue]="1" nzLabel="Quản lý"></nz-option>
-          <nz-option [nzValue]="2" nzLabel="Nhân viên ngoài"></nz-option>
+          <nz-option [nzValue]="2" nzLabel="Phục vụ"></nz-option>
           <nz-option [nzValue]="3" nzLabel="Bếp"></nz-option>
         </nz-select>
       </div>

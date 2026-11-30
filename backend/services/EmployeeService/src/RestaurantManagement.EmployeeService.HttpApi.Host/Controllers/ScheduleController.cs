@@ -30,9 +30,12 @@ public class ScheduleController : AbpControllerBase
     [HttpGet("employees")]
     public async Task<ActionResult<List<EmployeeDto>>> GetEmployeesAsync()
     {
-        var employees = await _employeeRepo.GetListAsync(e => e.IsActive);
+        var employees = await _employeeRepo.GetListAsync(e =>
+            e.IsActive &&
+            (e.Position == StaffPosition.FrontStaff || e.Position == StaffPosition.KitchenStaff));
         return Ok(employees
-            .OrderBy(e => e.EmployeeCode)
+            .OrderBy(e => e.Position)
+            .ThenBy(e => e.EmployeeCode)
             .Select(MapEmployee)
             .ToList());
     }
@@ -303,7 +306,7 @@ public class ScheduleController : AbpControllerBase
     private static string GetPositionLabel(StaffPosition pos) => pos switch
     {
         StaffPosition.BranchManager => "Quản lý",
-        StaffPosition.FrontStaff => "Nhân viên ngoài",
+        StaffPosition.FrontStaff => "Phục vụ",
         StaffPosition.KitchenStaff => "Bếp",
         _ => pos.ToString()
     };
