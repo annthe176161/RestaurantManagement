@@ -95,6 +95,22 @@ export class AuthService {
     return ROLE_LABELS[role] ?? role;
   }
 
+  getDefaultRouteForRoles(roles?: string[]): string {
+    const primary = roles?.[0];
+    switch (primary) {
+      case 'SuperAdmin':
+        return '/workspace/dashboard';
+      case 'BranchManager':
+        return '/workspace/branches';
+      case 'Staff':
+        return '/workspace/orders';
+      case 'Kitchen':
+        return '/workspace/kitchen';
+      default:
+        return '/';
+    }
+  }
+
   getInitials(user: UserProfile | null): string {
     const source = (user?.name || user?.userName || 'U').trim();
     return source.charAt(0).toUpperCase();

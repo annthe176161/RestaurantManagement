@@ -1,0 +1,183 @@
+.user-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: var(--accent-gold);
+  }
+
+  &.light-theme {
+    border-color: #e4d8ce;
+    background: #faf6f2;
+    color: var(--text-primary);
+
+    &:hover {
+      background: #f3ebe3;
+      border-color: var(--accent-crimson);
+    }
+
+    .user-display-name {
+      color: var(--text-primary);
+    }
+
+    .user-role-sub {
+      color: var(--accent-crimson);
+    }
+
+    .user-caret {
+      color: var(--text-secondary);
+    }
+  }
+}
+
+.user-avatar,
+.user-avatar-xl {
+  background-color: var(--accent-crimson);
+  color: #fff;
+  font-weight: 700;
+}
+
+.user-avatar-xl {
+  font-size: 26px;
+  border: 2px solid var(--accent-gold);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  flex-shrink: 0;
+}
+
+.user-trigger-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+  text-align: left;
+
+  .user-display-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+  }
+
+  .user-role-sub {
+    font-size: 11px;
+    color: var(--accent-gold);
+  }
+}
+
+.user-caret {
+  font-size: 11px;
+  color: #cbbdb6;
+  margin-left: 2px;
+}
+
+.account-modal-banner {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 26px 32px;
+  background: linear-gradient(135deg, #1f1714 0%, #4b1817 100%);
+  color: #fff;
+  border-radius: 6px 6px 0 0;
+}
+
+.account-banner-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.account-banner-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.role-pill {
+  font-weight: 600;
+}
+
+.account-banner-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #dfd3cd;
+}
+
+.account-modal-content {
+  padding: 18px 32px 28px;
+}
+
+.account-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 20px;
+  padding-top: 8px;
+
+  .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+  }
+
+  .form-field-full {
+    grid-column: 1 / -1;
+  }
+}
+
+.password-tip {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.account-actions-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-warm);
+}
+
+.btn-crimson {
+  background-color: var(--accent-crimson) !important;
+  border-color: var(--accent-crimson) !important;
+  color: #fff !important;
+  font-weight: 600;
+  border-radius: 8px;
+
+  &:hover {
+    background-color: var(--accent-crimson-hover) !important;
+    border-color: var(--accent-crimson-hover) !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .account-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .account-modal-banner,
+  .account-modal-content {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}

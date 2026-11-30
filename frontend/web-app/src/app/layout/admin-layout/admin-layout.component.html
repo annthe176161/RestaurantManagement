@@ -1,0 +1,44 @@
+<nz-layout class="workspace-shell">
+  <nz-sider [nzWidth]="260" class="workspace-sider">
+    <a class="sider-brand" routerLink="/">
+      <span class="brand-ko">한식당</span>
+      <div class="brand-text">
+        <span class="brand-name">SEOUL GARDEN</span>
+        <span class="brand-sub">Phân hệ {{ currentRoleLabel() }}</span>
+      </div>
+    </a>
+
+    <ul nz-menu nzTheme="dark" nzMode="inline" class="sider-menu">
+      @for (item of menuItems(); track item.route) {
+        <li
+          nz-menu-item
+          [routerLink]="item.route"
+          routerLinkActive="ant-menu-item-selected"
+          class="sider-menu-item">
+          <span>{{ item.label }}</span>
+        </li>
+      }
+    </ul>
+
+    <div class="sider-footer">
+      <a routerLink="/" class="back-public-link">← Về trang Khách hàng</a>
+    </div>
+  </nz-sider>
+
+  <nz-layout class="workspace-main">
+    <nz-header class="workspace-header">
+      <div class="header-left">
+        <span class="workspace-badge">Không gian làm việc</span>
+        <nz-tag nzColor="volcano">{{ currentRoleLabel() }}</nz-tag>
+      </div>
+
+      <div class="header-right">
+        <app-account-menu [darkHeader]="false" />
+      </div>
+    </nz-header>
+
+    <nz-content class="workspace-content">
+      <router-outlet />
+    </nz-content>
+  </nz-layout>
+</nz-layout>

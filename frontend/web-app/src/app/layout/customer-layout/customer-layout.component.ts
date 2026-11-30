@@ -8,10 +8,8 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzTagModule } from 'ng-zorro-antd/tag';
-import { NzDropDownModule } from 'ng-zorro-antd/dropdown';
-import { NzAvatarModule } from 'ng-zorro-antd/avatar';
-import { NzTabsModule } from 'ng-zorro-antd/tabs';
 import { AuthService } from '../../core/auth/auth.service';
+import { AccountMenuComponent } from '../../shared/components/account-menu/account-menu.component';
 
 @Component({
   selector: 'app-customer-layout',
@@ -26,9 +24,7 @@ import { AuthService } from '../../core/auth/auth.service';
     NzInputModule,
     NzSelectModule,
     NzTagModule,
-    NzDropDownModule,
-    NzAvatarModule,
-    NzTabsModule
+    AccountMenuComponent
   ],
   templateUrl: './customer-layout.component.html',
   styleUrl: './customer-layout.component.scss'
@@ -36,23 +32,11 @@ import { AuthService } from '../../core/auth/auth.service';
 export class CustomerLayoutComponent {
   isLoginModalOpen = false;
   isLoggingIn = false;
-  isAccountModalOpen = false;
-  accountModalTabIndex = 0;
-  isSavingProfile = false;
-  isChangingPassword = false;
 
   showBackToTop = false;
   selectedLang = 'vi';
   loginUsername = '';
   loginPassword = '';
-
-  profileName = '';
-  profileEmail = '';
-  profilePhone = '';
-
-  currentPassword = '';
-  newPassword = '';
-  confirmPassword = '';
 
   constructor(
     public readonly auth: AuthService,
@@ -93,104 +77,17 @@ export class CustomerLayoutComponent {
         this.message.success(
           `Xin chào ${res.name || res.userName}${roleLabel ? ` (${roleLabel})` : ''}!`
         );
+
+        const targetRoute = this.auth.getDefaultRouteForRoles(res.roles);
+        if (targetRoute !== '/') {
+          this.router.navigateByUrl(targetRoute);
+        }
       },
       error: (err) => {
         this.isLoggingIn = false;
         const msg =
           err?.error?.message ?? 'Đăng nhập thất bại. Vui lòng kiểm tra lại tài khoản.';
         this.message.error(msg);
-      }
-    });
-  }
-
-  logout(): void {
-    this.auth.logout();
-    this.isAccountModalOpen = false;
-    this.message.info('Đã đăng xuất.');
-  }
-
-  openAccountModal(tabIndex = 0): void {
-    const user = this.auth.currentUser();
-    if (!user) {
-      return;
-    }
-
-    this.accountModalTabIndex = tabIndex;
-    this.profileName = user.name ?? '';
-    this.profileEmail = user.email ?? '';
-    this.profilePhone = user.phoneNumber ?? '';
-    this.currentPassword = '';
-    this.newPassword = '';
-    this.confirmPassword = '';
-    this.isAccountModalOpen = true;
-
-    this.auth.getProfile().subscribe({
-      next: (profile) => {
-        this.profileName = profile.name ?? '';
-        this.profileEmail = profile.email ?? '';
-        this.profilePhone = profile.phoneNumber ?? '';
-      },
-      error: () => {}
-    });
-  }
-
-  closeAccountModal(): void {
-    this.isAccountModalOpen = false;
-  }
-
-  saveProfile(): void {
-    if (!this.profileName.trim()) {
-      this.message.warning('Vui lòng nhập tên hiển thị.');
-      return;
-    }
-
-    this.isSavingProfile = true;
-    this.auth
-      .updateProfile({
-        name: this.profileName.trim(),
-        email: this.profileEmail.trim(),
-        phoneNumber: this.profilePhone.trim()
-      })
-      .subscribe({
-        next: () => {
-          this.isSavingProfile = false;
-          this.message.success('Cập nhật thông tin tài khoản thành công!');
-        },
-        error: (err) => {
-          this.isSavingProfile = false;
-          this.message.error(err?.error?.message ?? 'Không thể cập nhật thông tin tài khoản.');
-        }
-      });
-  }
-
-  submitChangePassword(): void {
-    if (!this.currentPassword || !this.newPassword || !this.confirmPassword) {
-      this.message.warning('Vui lòng nhập đầy đủ thông tin mật khẩu.');
-      return;
-    }
-
-    if (this.newPassword.length < 6) {
-      this.message.warning('Mật khẩu mới phải có ít nhất 6 ký tự.');
-      return;
-    }
-
-    if (this.newPassword !== this.confirmPassword) {
-      this.message.warning('Mật khẩu xác nhận không khớp.');
-      return;
-    }
-
-    this.isChangingPassword = true;
-    this.auth.changePassword(this.currentPassword, this.newPassword).subscribe({
-      next: (res) => {
-        this.isChangingPassword = false;
-        this.currentPassword = '';
-        this.newPassword = '';
-        this.confirmPassword = '';
-        this.message.success(res?.message ?? 'Đổi mật khẩu thành công!');
-      },
-      error: (err) => {
-        this.isChangingPassword = false;
-        this.message.error(err?.error?.message ?? 'Không thể đổi mật khẩu.');
       }
     });
   }

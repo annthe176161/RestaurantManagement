@@ -1,0 +1,155 @@
+@if (auth.currentUser(); as user) {
+  <button
+    type="button"
+    class="user-menu-trigger"
+    [class.light-theme]="!darkHeader"
+    nz-dropdown
+    nzTrigger="click"
+    [nzDropdownMenu]="accountMenu">
+    <nz-avatar [nzSize]="30" [nzText]="auth.getInitials(user)" class="user-avatar"></nz-avatar>
+    <span class="user-trigger-info">
+      <span class="user-display-name">{{ user.name || user.userName }}</span>
+      <span class="user-role-sub">{{ auth.getRoleLabel(user.roles[0]) }}</span>
+    </span>
+    <span class="user-caret">▾</span>
+  </button>
+
+  <nz-dropdown-menu #accountMenu="nzDropdownMenu">
+    <ul nz-menu class="account-dropdown-menu">
+      @if (canAccessWorkspace) {
+        <li nz-menu-item (click)="goToWorkspace()">
+          Khu vực làm việc ({{ auth.getRoleLabel(user.roles[0]) }})
+        </li>
+        <li nz-menu-divider></li>
+      }
+      <li nz-menu-item (click)="openAccountModal(0)">Thông tin tài khoản</li>
+      <li nz-menu-item (click)="openAccountModal(1)">Đổi mật khẩu</li>
+      <li nz-menu-divider></li>
+      <li nz-menu-item nzDanger (click)="logout()">Đăng xuất</li>
+    </ul>
+  </nz-dropdown-menu>
+}
+
+<nz-modal
+  [(nzVisible)]="isAccountModalOpen"
+  [nzTitle]="undefined"
+  [nzFooter]="null"
+  [nzWidth]="720"
+  [nzCentered]="true"
+  [nzBodyStyle]="{ padding: '0' }"
+  (nzOnCancel)="closeAccountModal()">
+  <ng-container *nzModalContent>
+    @if (auth.currentUser(); as user) {
+      <div class="account-modal-banner">
+        <nz-avatar [nzSize]="68" [nzText]="auth.getInitials(user)" class="user-avatar-xl"></nz-avatar>
+        <div class="account-banner-meta">
+          <div class="account-banner-title">
+            <span>{{ user.name || user.userName }}</span>
+            <nz-tag nzColor="gold" class="role-pill">{{ auth.getRoleLabel(user.roles[0]) }}</nz-tag>
+          </div>
+          <div class="account-banner-sub">
+            <span>&#64;{{ user.userName }}</span>
+            <span>·</span>
+            <span>{{ user.email || 'Chưa cập nhật email' }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="account-modal-content">
+        <nz-tabset [(nzSelectedIndex)]="accountModalTabIndex" nzSize="large">
+          <nz-tab nzTitle="Thông tin cá nhân">
+            <div class="account-form-grid">
+              <div class="form-field">
+                <label>Tên đăng nhập</label>
+                <input nz-input nzSize="large" [ngModel]="user.userName" disabled />
+              </div>
+
+              <div class="form-field">
+                <label>Vai trò hệ thống</label>
+                <input nz-input nzSize="large" [ngModel]="auth.getRoleLabel(user.roles[0])" disabled />
+              </div>
+
+              <div class="form-field">
+                <label>Tên hiển thị</label>
+                <input nz-input nzSize="large" [(ngModel)]="profileName" placeholder="Nhập tên hiển thị..." />
+              </div>
+
+              <div class="form-field">
+                <label>Số điện thoại</label>
+                <input nz-input nzSize="large" [(ngModel)]="profilePhone" placeholder="VD: 0901 234 567" />
+              </div>
+
+              <div class="form-field form-field-full">
+                <label>Email</label>
+                <input nz-input nzSize="large" type="email" [(ngModel)]="profileEmail" placeholder="Nhập địa chỉ email..." />
+              </div>
+            </div>
+
+            <div class="account-actions-row">
+              <button nz-button nzSize="large" nzType="default" (click)="closeAccountModal()">Đóng</button>
+              <button
+                nz-button
+                nzSize="large"
+                nzType="primary"
+                class="btn-crimson"
+                [nzLoading]="isSavingProfile"
+                (click)="saveProfile()">
+                Lưu thay đổi
+              </button>
+            </div>
+          </nz-tab>
+
+          <nz-tab nzTitle="Đổi mật khẩu">
+            <div class="account-form-grid">
+              <div class="form-field form-field-full">
+                <label>Mật khẩu hiện tại</label>
+                <input
+                  nz-input
+                  nzSize="large"
+                  type="password"
+                  [(ngModel)]="currentPassword"
+                  placeholder="Nhập mật khẩu hiện tại..." />
+              </div>
+
+              <div class="form-field">
+                <label>Mật khẩu mới</label>
+                <input
+                  nz-input
+                  nzSize="large"
+                  type="password"
+                  [(ngModel)]="newPassword"
+                  placeholder="Tối thiểu 6 ký tự..." />
+              </div>
+
+              <div class="form-field">
+                <label>Xác nhận mật khẩu mới</label>
+                <input
+                  nz-input
+                  nzSize="large"
+                  type="password"
+                  [(ngModel)]="confirmPassword"
+                  placeholder="Nhập lại mật khẩu mới..."
+                  (keyup.enter)="submitChangePassword()" />
+              </div>
+            </div>
+
+            <p class="password-tip">Mật khẩu mới cần có độ dài tối thiểu 6 ký tự.</p>
+
+            <div class="account-actions-row">
+              <button nz-button nzSize="large" nzType="default" (click)="closeAccountModal()">Đóng</button>
+              <button
+                nz-button
+                nzSize="large"
+                nzType="primary"
+                class="btn-crimson"
+                [nzLoading]="isChangingPassword"
+                (click)="submitChangePassword()">
+                Cập nhật mật khẩu
+              </button>
+            </div>
+          </nz-tab>
+        </nz-tabset>
+      </div>
+    }
+  </ng-container>
+</nz-modal>
