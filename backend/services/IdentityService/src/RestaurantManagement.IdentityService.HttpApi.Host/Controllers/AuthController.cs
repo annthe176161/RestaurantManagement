@@ -1,10 +1,12 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using Volo.Abp.AspNetCore.Mvc;
 using Volo.Abp.Identity;
+using IdentityUser = Volo.Abp.Identity.IdentityUser;
 
 namespace RestaurantManagement.IdentityService.Controllers;
 
@@ -13,12 +15,18 @@ namespace RestaurantManagement.IdentityService.Controllers;
 public class AuthController : AbpControllerBase
 {
     private const string DevSigningKey = "RestaurantManagement_Dev_SuperSecretKey_2026_32BytesMin!";
+    private const string Issuer = "RestaurantManagement.IdentityService";
+    private const string Audience = "RestaurantManagement";
 
     private readonly IdentityUserManager _userManager;
+    private readonly IUserStore<IdentityUser> _userStore;
 
-    public AuthController(IdentityUserManager userManager)
+    public AuthController(
+        IdentityUserManager userManager,
+        IUserStore<IdentityUser> userStore)
     {
         _userManager = userManager;
+        _userStore = userStore;
     }
 
     [HttpPost("login")]
@@ -47,9 +55,155 @@ public class AuthController : AbpControllerBase
             UserName = user.UserName,
             Email = user.Email,
             Name = user.Name,
+            PhoneNumber = user.PhoneNumber,
             Roles = roles.ToArray()
         });
     }
+
+    [HttpGet("profile")]
+    public async Task<ActionResult<UserProfileDto>> GetProfileAsync()
+    {
+        var user = await GetAuthenticatedUserAsync();
+        if (user == null)
+        {
+            return Unauthorized(new { message = "Phiên đăng nhập không hợp lệ hoặc đã hết hạn." });
+        }
+
+        var roles = await _userManager.GetRolesAsync(user);
+        return Ok(MapToProfileDto(user, roles));
+    }
+
+    [HttpPut("profile")]
+    public async Task<ActionResult<UserProfileDto>> UpdateProfileAsync([FromBody] UpdateProfileDto input)
+    {
+        var user = await GetAuthenticatedUserAsync();
+        if (user == null)
+        {
+            return Unauthorized(new { message = "Phiên đăng nhập không hợp lệ hoặc đã hết hạn." });
+        }
+
+        if (!string.IsNullOrWhiteSpace(input.Name))
+        {
+            user.Name = input.Name.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(input.Email) &&
+            !string.Equals(user.Email, input.Email.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            var emailResult = await _userManager.SetEmailAsync(user, input.Email.Trim());
+            if (!emailResult.Succeeded)
+            {
+                return BadRequest(new { message = string.Join("; ", emailResult.Errors.Select(e => e.Description)) });
+            }
+        }
+
+        var phone = input.PhoneNumber?.Trim();
+        if (!string.Equals(user.PhoneNumber, phone, StringComparison.Ordinal))
+        {
+            var phoneResult = await _userManager.SetPhoneNumberAsync(user, phone);
+            if (!phoneResult.Succeeded)
+            {
+                return BadRequest(new { message = string.Join("; ", phoneResult.Errors.Select(e => e.Description)) });
+            }
+        }
+
+        var updateResult = await _userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+        {
+            return BadRequest(new { message = string.Join("; ", updateResult.Errors.Select(e => e.Description)) });
+        }
+
+        var roles = await _userManager.GetRolesAsync(user);
+        return Ok(MapToProfileDto(user, roles));
+    }
+
+    [HttpPost("change-password")]
+    public async Task<IActionResult> ChangePasswordAsync([FromBody] ChangePasswordDto input)
+    {
+        var user = await GetAuthenticatedUserAsync();
+        if (user == null)
+        {
+            return Unauthorized(new { message = "Phiên đăng nhập không hợp lệ hoặc đã hết hạn." });
+        }
+
+        if (string.IsNullOrWhiteSpace(input.CurrentPassword) || string.IsNullOrWhiteSpace(input.NewPassword))
+        {
+            return BadRequest(new { message = "Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới." });
+        }
+
+        if (input.NewPassword.Length < 6)
+        {
+            return BadRequest(new { message = "Mật khẩu mới phải có ít nhất 6 ký tự." });
+        }
+
+        if (!await _userManager.CheckPasswordAsync(user, input.CurrentPassword))
+        {
+            return BadRequest(new { message = "Mật khẩu hiện tại không chính xác." });
+        }
+
+        var passwordHash = _userManager.PasswordHasher.HashPassword(user, input.NewPassword);
+        if (_userStore is IUserPasswordStore<IdentityUser> passwordStore)
+        {
+            await passwordStore.SetPasswordHashAsync(user, passwordHash, CancellationToken.None);
+        }
+
+        var result = await _userManager.UpdateAsync(user);
+        if (!result.Succeeded)
+        {
+            return BadRequest(new { message = string.Join("; ", result.Errors.Select(e => e.Description)) });
+        }
+
+        return Ok(new { message = "Đổi mật khẩu thành công!" });
+    }
+
+    private async Task<IdentityUser?> GetAuthenticatedUserAsync()
+    {
+        var authHeader = Request.Headers.Authorization.FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(authHeader) || !authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var token = authHeader["Bearer ".Length..].Trim();
+        var handler = new JwtSecurityTokenHandler();
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(DevSigningKey));
+
+        try
+        {
+            var principal = handler.ValidateToken(token, new TokenValidationParameters
+            {
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = key,
+                ValidateIssuer = true,
+                ValidIssuer = Issuer,
+                ValidateAudience = true,
+                ValidAudience = Audience,
+                ValidateLifetime = true,
+                ClockSkew = TimeSpan.FromMinutes(2)
+            }, out _);
+
+            var sub = principal.FindFirstValue(JwtRegisteredClaimNames.Sub)
+                      ?? principal.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            return Guid.TryParse(sub, out var userId)
+                ? await _userManager.FindByIdAsync(userId.ToString())
+                : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static UserProfileDto MapToProfileDto(IdentityUser user, IList<string> roles) => new()
+    {
+        UserId = user.Id,
+        UserName = user.UserName,
+        Email = user.Email,
+        Name = user.Name,
+        PhoneNumber = user.PhoneNumber,
+        Roles = roles.ToArray()
+    };
 
     private static string GenerateJwtToken(IdentityUser user, IList<string> roles)
     {
@@ -71,8 +225,8 @@ public class AuthController : AbpControllerBase
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
         var token = new JwtSecurityToken(
-            issuer: "RestaurantManagement.IdentityService",
-            audience: "RestaurantManagement",
+            issuer: Issuer,
+            audience: Audience,
             claims: claims,
             expires: DateTime.UtcNow.AddDays(7),
             signingCredentials: creds);
@@ -87,12 +241,30 @@ public class LoginRequestDto
     public string Password { get; set; } = string.Empty;
 }
 
-public class LoginResponseDto
+public class LoginResponseDto : UserProfileDto
 {
     public string AccessToken { get; set; } = string.Empty;
+}
+
+public class UserProfileDto
+{
     public Guid UserId { get; set; }
     public string UserName { get; set; } = string.Empty;
     public string? Email { get; set; }
     public string? Name { get; set; }
+    public string? PhoneNumber { get; set; }
     public string[] Roles { get; set; } = [];
+}
+
+public class UpdateProfileDto
+{
+    public string? Name { get; set; }
+    public string? Email { get; set; }
+    public string? PhoneNumber { get; set; }
+}
+
+public class ChangePasswordDto
+{
+    public string CurrentPassword { get; set; } = string.Empty;
+    public string NewPassword { get; set; } = string.Empty;
 }

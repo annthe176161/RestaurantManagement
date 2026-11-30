@@ -1,15 +1,25 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
-export interface LoginResponse {
-  accessToken: string;
+export interface UserProfile {
   userId: string;
   userName: string;
   email?: string;
   name?: string;
+  phoneNumber?: string;
   roles: string[];
+}
+
+export interface LoginResponse extends UserProfile {
+  accessToken: string;
+}
+
+export interface UpdateProfileRequest {
+  name?: string;
+  email?: string;
+  phoneNumber?: string;
 }
 
 const AUTH_STORAGE_KEY = 'rm_auth_user';
@@ -45,6 +55,30 @@ export class AuthService {
       );
   }
 
+  getProfile(): Observable<UserProfile> {
+    return this.http
+      .get<UserProfile>(`${environment.apiUrl}/api/auth/profile`, {
+        headers: this.authHeaders()
+      })
+      .pipe(tap((profile) => this.mergeStoredProfile(profile)));
+  }
+
+  updateProfile(input: UpdateProfileRequest): Observable<UserProfile> {
+    return this.http
+      .put<UserProfile>(`${environment.apiUrl}/api/auth/profile`, input, {
+        headers: this.authHeaders()
+      })
+      .pipe(tap((profile) => this.mergeStoredProfile(profile)));
+  }
+
+  changePassword(currentPassword: string, newPassword: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(
+      `${environment.apiUrl}/api/auth/change-password`,
+      { currentPassword, newPassword },
+      { headers: this.authHeaders() }
+    );
+  }
+
   logout(): void {
     localStorage.removeItem(AUTH_STORAGE_KEY);
     this.currentUser.set(null);
@@ -59,6 +93,26 @@ export class AuthService {
       return '';
     }
     return ROLE_LABELS[role] ?? role;
+  }
+
+  getInitials(user: UserProfile | null): string {
+    const source = (user?.name || user?.userName || 'U').trim();
+    return source.charAt(0).toUpperCase();
+  }
+
+  private authHeaders(): HttpHeaders {
+    const token = this.currentUser()?.accessToken ?? '';
+    return new HttpHeaders({ Authorization: `Bearer ${token}` });
+  }
+
+  private mergeStoredProfile(profile: UserProfile): void {
+    const current = this.currentUser();
+    if (!current) {
+      return;
+    }
+    const updated: LoginResponse = { ...current, ...profile };
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(updated));
+    this.currentUser.set(updated);
   }
 
   private loadStoredUser(): LoginResponse | null {
