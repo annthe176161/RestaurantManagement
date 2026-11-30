@@ -1,4 +1,6 @@
+const runtimeEnv = (globalThis as { __env?: { apiUrl?: string } }).__env;
+
 export const environment = {
   production: true,
-  apiUrl: 'http://localhost:5000'
+  apiUrl: runtimeEnv?.apiUrl ?? ''
 };
