@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -10,6 +10,8 @@ import { NzTagModule } from 'ng-zorro-antd/tag';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSwitchModule } from 'ng-zorro-antd/switch';
 import { NzAvatarModule } from 'ng-zorro-antd/avatar';
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
 import { AuthService } from '../../core/auth/auth.service';
 import { environment } from '../../../environments/environment';
 
@@ -71,6 +73,8 @@ export interface WeekDayColumn {
   styleUrl: './weekly-schedule.component.scss'
 })
 export class WeeklyScheduleComponent implements OnInit {
+  @ViewChild('scheduleExportArea') scheduleExportArea?: ElementRef<HTMLElement>;
+
   private readonly http = inject(HttpClient);
   private readonly message = inject(NzMessageService);
   readonly auth = inject(AuthService);
@@ -80,9 +84,13 @@ export class WeeklyScheduleComponent implements OnInit {
   readonly schedules = signal<WeeklyScheduleItem[]>([]);
   readonly weekStart = signal<Date>(this.getMonday(new Date()));
 
+  readonly startTimePresets = ['09:30', '10:00', '10:30', '16:30', '17:00', '17:30'];
+  readonly endTimePresets = ['14:30', '15:00', '20:00', '21:00', '22:00', '22:30'];
+
   searchKeyword = '';
   selectedPosition = 'ALL';
   isLoading = false;
+  isExporting = false;
 
   // Shift assignment modal state
   isShiftModalOpen = false;
@@ -91,8 +99,9 @@ export class WeeklyScheduleComponent implements OnInit {
   modalEmployee: EmployeeItem | null = null;
   modalDay: WeekDayColumn | null = null;
   modalShiftTemplateId = '';
-  modalStartTime = '08:00';
-  modalEndTime = '14:00';
+  modalStartTime = '10:00';
+  modalEndTime = '15:00';
+  modalIsEndOfShift = false;
   modalIsDayOff = false;
   modalNote = '';
 
@@ -222,36 +231,67 @@ export class WeeklyScheduleComponent implements OnInit {
     if (existing) {
       this.modalIsDayOff = existing.isDayOff;
       this.modalShiftTemplateId = existing.shiftTemplateId;
-      this.modalStartTime = existing.startTime || '08:00';
-      this.modalEndTime = existing.endTime || '14:00';
-      this.modalNote = existing.note ?? '';
+      this.modalStartTime = existing.startTime || '10:00';
+      this.modalEndTime = existing.endTime || '15:00';
+      this.modalIsEndOfShift = existing.note === 'Kết ca' || existing.endTime === '23:00';
+      this.modalNote = existing.note === 'Kết ca' ? '' : (existing.note ?? '');
     } else {
       const firstWorkShift = this.workShiftTemplates()[0];
       this.modalIsDayOff = false;
+      this.modalIsEndOfShift = false;
       this.modalShiftTemplateId = firstWorkShift?.id ?? '';
-      this.modalStartTime = firstWorkShift?.startTime ?? '08:00';
-      this.modalEndTime = firstWorkShift?.endTime ?? '14:00';
+      this.modalStartTime = firstWorkShift?.startTime ?? '10:00';
+      this.modalEndTime = firstWorkShift?.endTime ?? '15:00';
       this.modalNote = '';
     }
 
     this.isShiftModalOpen = true;
   }
 
-  onTemplateChange(templateId: string): void {
-    const tpl = this.shiftTemplates().find((t) => t.id === templateId);
-    if (!tpl) {
-      return;
+  selectTemplatePreset(tpl: ShiftTemplateItem): void {
+    this.modalIsDayOff = false;
+    this.modalIsEndOfShift = false;
+    this.modalShiftTemplateId = tpl.id;
+    this.modalStartTime = tpl.startTime;
+    this.modalEndTime = tpl.endTime;
+  }
+
+  selectDayOffPreset(): void {
+    this.modalIsDayOff = true;
+    this.modalIsEndOfShift = false;
+  }
+
+  setStartTimePreset(time: string): void {
+    this.modalStartTime = time;
+  }
+
+  setEndTimePreset(time: string): void {
+    this.modalIsEndOfShift = false;
+    this.modalEndTime = time;
+  }
+
+  setEndOfShiftPreset(): void {
+    this.modalIsEndOfShift = true;
+    this.modalEndTime = '23:00';
+  }
+
+  formatDisplayEndTime(item: WeeklyScheduleItem): string {
+    if (item.note === 'Kết ca' || item.endTime === '23:00') {
+      return 'Kết ca';
     }
-    if (!tpl.isDayOff) {
-      this.modalStartTime = tpl.startTime;
-      this.modalEndTime = tpl.endTime;
-    }
+    return item.endTime;
   }
 
   saveShift(): void {
     if (!this.modalEmployee || !this.modalDay) {
       return;
     }
+
+    const noteToSave = this.modalIsDayOff
+      ? this.modalNote.trim() || null
+      : this.modalIsEndOfShift
+        ? 'Kết ca'
+        : this.modalNote.trim() || null;
 
     this.isSavingShift = true;
     this.http
@@ -262,7 +302,7 @@ export class WeeklyScheduleComponent implements OnInit {
         startTime: this.modalIsDayOff ? '00:00' : this.modalStartTime,
         endTime: this.modalIsDayOff ? '00:00' : this.modalEndTime,
         isDayOff: this.modalIsDayOff,
-        note: this.modalNote.trim() || null
+        note: noteToSave
       })
       .subscribe({
         next: (saved) => {
@@ -326,6 +366,61 @@ export class WeeklyScheduleComponent implements OnInit {
       });
   }
 
+  async exportAsImage(): Promise<void> {
+    if (!this.scheduleExportArea) {
+      return;
+    }
+    this.isExporting = true;
+    try {
+      const canvas = await html2canvas(this.scheduleExportArea.nativeElement, {
+        scale: 2,
+        backgroundColor: '#ffffff',
+        useCORS: true
+      });
+      const link = document.createElement('a');
+      link.download = `lich-lam-tuan-${this.toIsoDate(this.weekStart())}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      this.message.success('Đã chụp ảnh lịch làm (PNG) để gửi cho nhân viên!');
+    } catch {
+      this.message.error('Không thể chụp ảnh lịch làm.');
+    } finally {
+      this.isExporting = false;
+    }
+  }
+
+  async exportAsPdf(): Promise<void> {
+    if (!this.scheduleExportArea) {
+      return;
+    }
+    this.isExporting = true;
+    try {
+      const canvas = await html2canvas(this.scheduleExportArea.nativeElement, {
+        scale: 2,
+        backgroundColor: '#ffffff',
+        useCORS: true
+      });
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF({
+        orientation: 'landscape',
+        unit: 'mm',
+        format: 'a4'
+      });
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const ratio = Math.min((pageWidth - 16) / canvas.width, (pageHeight - 16) / canvas.height);
+      const w = canvas.width * ratio;
+      const h = canvas.height * ratio;
+      pdf.addImage(imgData, 'PNG', (pageWidth - w) / 2, 8, w, h);
+      pdf.save(`lich-lam-tuan-${this.toIsoDate(this.weekStart())}.pdf`);
+      this.message.success('Đã xuất file PDF lịch làm việc!');
+    } catch {
+      this.message.error('Không thể xuất file PDF.');
+    } finally {
+      this.isExporting = false;
+    }
+  }
+
   openEmployeeModal(): void {
     this.newEmpCode = '';
     this.newEmpName = '';
@@ -371,10 +466,10 @@ export class WeeklyScheduleComponent implements OnInit {
     if (item.shiftName.includes('chiều')) {
       return 'shift-afternoon';
     }
-    if (item.shiftName.includes('tối')) {
-      return 'shift-evening';
+    if (item.shiftName.includes('Cả ngày') || item.shiftName.includes('Full')) {
+      return 'shift-full';
     }
-    return 'shift-full';
+    return 'shift-evening';
   }
 
   private getMonday(date: Date): Date {

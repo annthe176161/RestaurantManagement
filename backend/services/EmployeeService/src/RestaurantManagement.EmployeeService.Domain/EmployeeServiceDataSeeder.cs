@@ -40,10 +40,9 @@ public class EmployeeServiceDataSeeder : IDataSeedContributor, ITransientDepende
         {
             templates =
             [
-                new ShiftTemplate(_guidGenerator.Create(), branchId, "Ca sáng", new TimeSpan(8, 0, 0), new TimeSpan(14, 0, 0)),
-                new ShiftTemplate(_guidGenerator.Create(), branchId, "Ca chiều", new TimeSpan(14, 0, 0), new TimeSpan(20, 0, 0)),
-                new ShiftTemplate(_guidGenerator.Create(), branchId, "Ca tối", new TimeSpan(17, 0, 0), new TimeSpan(22, 30, 0)),
-                new ShiftTemplate(_guidGenerator.Create(), branchId, "Full-time", new TimeSpan(9, 0, 0), new TimeSpan(18, 0, 0)),
+                new ShiftTemplate(_guidGenerator.Create(), branchId, "Ca sáng", new TimeSpan(10, 0, 0), new TimeSpan(15, 0, 0)),
+                new ShiftTemplate(_guidGenerator.Create(), branchId, "Ca chiều", new TimeSpan(17, 0, 0), new TimeSpan(22, 30, 0)),
+                new ShiftTemplate(_guidGenerator.Create(), branchId, "Cả ngày", new TimeSpan(10, 0, 0), new TimeSpan(22, 30, 0)),
                 new ShiftTemplate(_guidGenerator.Create(), branchId, "Ngày nghỉ", TimeSpan.Zero, TimeSpan.Zero)
             ];
             await _shiftTemplateRepo.InsertManyAsync(templates, autoSave: true);
@@ -72,8 +71,7 @@ public class EmployeeServiceDataSeeder : IDataSeedContributor, ITransientDepende
 
             var morning = templates.First(t => t.Name == "Ca sáng");
             var afternoon = templates.First(t => t.Name == "Ca chiều");
-            var evening = templates.First(t => t.Name == "Ca tối");
-            var fullTime = templates.First(t => t.Name == "Full-time");
+            var fullDay = templates.First(t => t.Name == "Cả ngày");
             var dayOff = templates.First(t => t.Name == "Ngày nghỉ");
 
             var seeded = new List<WeeklySchedule>();
@@ -86,8 +84,8 @@ public class EmployeeServiceDataSeeder : IDataSeedContributor, ITransientDepende
                     var tpl = isOff
                         ? dayOff
                         : emp.Position == StaffPosition.BranchManager
-                            ? fullTime
-                            : (d + i) % 3 == 0 ? morning : (d + i) % 3 == 1 ? afternoon : evening;
+                            ? fullDay
+                            : (d + i) % 3 == 0 ? morning : (d + i) % 3 == 1 ? afternoon : fullDay;
 
                     seeded.Add(WeeklyScheduleFactory.Create(
                         _guidGenerator.Create(),

@@ -3,23 +3,38 @@
     <div>
       <h1>Lịch làm việc nhân viên theo tuần</h1>
       <p>
-        Quản lý ca làm, khung giờ và ngày nghỉ từ Thứ 2 đến Chủ nhật
+        Xếp lịch cho bộ phận Phục vụ &amp; Bếp từ Thứ 2 đến Chủ nhật
         @if (!canEdit()) {
-          <span> · Chế độ xem cá nhân &amp; chi nhánh</span>
+          <span> · Chế độ xem lịch tuần</span>
         }
       </p>
     </div>
 
-    @if (canEdit()) {
-      <div class="banner-actions">
+    <div class="banner-actions">
+      <button
+        nz-button
+        nzType="default"
+        [nzLoading]="isExporting"
+        (click)="exportAsImage()">
+        Chụp ảnh (PNG)
+      </button>
+      <button
+        nz-button
+        nzType="default"
+        [nzLoading]="isExporting"
+        (click)="exportAsPdf()">
+        Xuất PDF
+      </button>
+
+      @if (canEdit()) {
         <button nz-button nzType="default" (click)="copyPreviousWeek()">
           Sao chép tuần trước
         </button>
         <button nz-button nzType="primary" class="btn-crimson" (click)="openEmployeeModal()">
           + Thêm nhân viên
         </button>
-      </div>
-    }
+      }
+    </div>
   </div>
 
   <div class="schedule-toolbar">
@@ -53,7 +68,12 @@
     </div>
   </div>
 
-  <div class="schedule-table-wrap">
+  <div #scheduleExportArea class="schedule-table-wrap">
+    <div class="export-print-header">
+      <strong>SEOUL GARDEN · LỊCH LÀM VIỆC TUẦN {{ weekRangeLabel() }}</strong>
+      <span>Bộ phận: Phục vụ &amp; Bếp</span>
+    </div>
+
     <table class="schedule-table">
       <thead>
         <tr>
@@ -93,11 +113,11 @@
                   <div class="shift-pill" [ngClass]="getShiftBadgeClass(item)">
                     <div class="shift-title">{{ item.shiftName }}</div>
                     @if (!item.isDayOff) {
-                      <div class="shift-time">{{ item.startTime }} - {{ item.endTime }}</div>
+                      <div class="shift-time">{{ item.startTime }} - {{ formatDisplayEndTime(item) }}</div>
                     } @else {
-                      <div class="shift-time">Nghỉ</div>
+                      <div class="shift-time">Nghỉ làm</div>
                     }
-                    @if (item.note) {
+                    @if (item.note && item.note !== 'Kết ca') {
                       <div class="shift-note" [title]="item.note">{{ item.note }}</div>
                     }
                   </div>
@@ -120,7 +140,7 @@
   [(nzVisible)]="isShiftModalOpen"
   nzTitle="Xếp lịch làm việc"
   [nzFooter]="null"
-  [nzWidth]="520"
+  [nzWidth]="620"
   [nzCentered]="true"
   (nzOnCancel)="isShiftModalOpen = false">
   <ng-container *nzModalContent>
@@ -133,38 +153,74 @@
       </div>
 
       <div class="modal-form">
-        <div class="dayoff-toggle-row">
-          <div>
-            <div class="toggle-title">Đánh dấu ngày nghỉ</div>
-            <div class="toggle-sub">Bật nếu nhân viên được nghỉ trong ngày này</div>
+        <div class="form-field">
+          <label>Chọn nhanh loại ca</label>
+          <div class="preset-chips-grid">
+            @for (tpl of workShiftTemplates(); track tpl.id) {
+              <button
+                type="button"
+                class="preset-chip"
+                [class.active]="!modalIsDayOff && modalShiftTemplateId === tpl.id"
+                (click)="selectTemplatePreset(tpl)">
+                <span class="chip-name">{{ tpl.name }}</span>
+                <span class="chip-time">{{ tpl.startTime }} - {{ tpl.endTime }}</span>
+              </button>
+            }
+            <button
+              type="button"
+              class="preset-chip preset-dayoff"
+              [class.active]="modalIsDayOff"
+              (click)="selectDayOffPreset()">
+              <span class="chip-name">Nghỉ làm</span>
+              <span class="chip-time">Đánh dấu đỏ</span>
+            </button>
           </div>
-          <nz-switch [(ngModel)]="modalIsDayOff"></nz-switch>
         </div>
 
         @if (!modalIsDayOff) {
-          <div class="form-field">
-            <label>Ca làm mẫu</label>
-            <nz-select
-              [(ngModel)]="modalShiftTemplateId"
-              nzSize="large"
-              (ngModelChange)="onTemplateChange($event)">
-              @for (tpl of workShiftTemplates(); track tpl.id) {
-                <nz-option
-                  [nzValue]="tpl.id"
-                  [nzLabel]="tpl.name + ' (' + tpl.startTime + ' - ' + tpl.endTime + ')'">
-                </nz-option>
-              }
-            </nz-select>
-          </div>
-
-          <div class="time-row">
+          <div class="time-section-box">
             <div class="form-field">
-              <label>Giờ bắt đầu</label>
-              <input nz-input nzSize="large" type="time" [(ngModel)]="modalStartTime" />
+              <label>Giờ bắt đầu (chọn nhanh hoặc chỉnh tay)</label>
+              <div class="time-preset-row">
+                @for (t of startTimePresets; track t) {
+                  <button
+                    type="button"
+                    class="time-chip"
+                    [class.active]="modalStartTime === t"
+                    (click)="setStartTimePreset(t)">
+                    {{ t }}
+                  </button>
+                }
+                <input nz-input type="time" [(ngModel)]="modalStartTime" class="manual-time-input" />
+              </div>
             </div>
+
             <div class="form-field">
-              <label>Giờ kết thúc</label>
-              <input nz-input nzSize="large" type="time" [(ngModel)]="modalEndTime" />
+              <label>Giờ kết thúc (chọn nhanh, Kết ca hoặc chỉnh tay)</label>
+              <div class="time-preset-row">
+                @for (t of endTimePresets; track t) {
+                  <button
+                    type="button"
+                    class="time-chip"
+                    [class.active]="!modalIsEndOfShift && modalEndTime === t"
+                    (click)="setEndTimePreset(t)">
+                    {{ t }}
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="time-chip time-chip-end"
+                  [class.active]="modalIsEndOfShift"
+                  (click)="setEndOfShiftPreset()">
+                  Kết ca
+                </button>
+                <input
+                  nz-input
+                  type="time"
+                  [(ngModel)]="modalEndTime"
+                  (ngModelChange)="modalIsEndOfShift = false"
+                  class="manual-time-input" />
+              </div>
             </div>
           </div>
         }
@@ -175,7 +231,7 @@
             nz-input
             nzSize="large"
             [(ngModel)]="modalNote"
-            placeholder="VD: Hỗ trợ bàn VIP, Nghỉ phép năm..." />
+            placeholder="VD: Hỗ trợ bàn VIP, Nghỉ phép..." />
         </div>
 
         <div class="modal-actions">

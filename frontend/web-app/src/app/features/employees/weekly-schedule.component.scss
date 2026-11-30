@@ -129,6 +129,17 @@
   }
 }
 
+.export-print-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  background: #faf6f2;
+  border-bottom: 1px solid #eadfd4;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
 .schedule-table-wrap {
   background: #fff;
   border-radius: 14px;
@@ -292,9 +303,9 @@
 }
 
 .shift-off {
-  background: #f5f5f5;
-  color: #595959;
-  border-left-color: #bfbfbf;
+  background: #fff1f0;
+  color: #cf1322;
+  border-left-color: #ff4d4f;
 }
 
 .shift-empty {
@@ -331,6 +342,121 @@
       color: var(--text-primary);
     }
   }
+}
+
+.preset-chips-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.preset-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #e4d8ce;
+  background: #fff;
+  cursor: pointer;
+  transition: all 0.16s ease;
+
+  .chip-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .chip-time {
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  &:hover {
+    border-color: var(--accent-crimson);
+    background: #fff9f7;
+  }
+
+  &.active {
+    border-color: var(--accent-crimson);
+    background: #fdf2ee;
+
+    .chip-name {
+      color: var(--accent-crimson);
+    }
+  }
+
+  &.preset-dayoff {
+    border-color: #ffccc7;
+    background: #fff2f0;
+
+    .chip-name,
+    .chip-time {
+      color: #cf1322;
+    }
+
+    &.active {
+      border-color: #ff4d4f;
+      background: #ff4d4f;
+
+      .chip-name,
+      .chip-time {
+        color: #fff;
+      }
+    }
+  }
+}
+
+.time-section-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  background: #faf6f2;
+  border: 1px solid #eadfd4;
+}
+
+.time-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.time-chip {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 7px;
+  border: 1px solid #dfd3c8;
+  background: #fff;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover {
+    border-color: var(--accent-crimson);
+    color: var(--accent-crimson);
+  }
+
+  &.active {
+    background: var(--accent-crimson);
+    border-color: var(--accent-crimson);
+    color: #fff;
+  }
+
+  &.time-chip-end.active {
+    background: #722ed1;
+    border-color: #722ed1;
+  }
+}
+
+.manual-time-input {
+  width: 115px;
+  height: 32px;
 }
 
 .dayoff-toggle-row {
