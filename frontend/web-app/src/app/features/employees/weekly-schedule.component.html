@@ -1,0 +1,241 @@
+<div class="schedule-page">
+  <div class="schedule-banner">
+    <div>
+      <h1>Lịch làm việc nhân viên theo tuần</h1>
+      <p>
+        Quản lý ca làm, khung giờ và ngày nghỉ từ Thứ 2 đến Chủ nhật
+        @if (!canEdit()) {
+          <span> · Chế độ xem cá nhân &amp; chi nhánh</span>
+        }
+      </p>
+    </div>
+
+    @if (canEdit()) {
+      <div class="banner-actions">
+        <button nz-button nzType="default" (click)="copyPreviousWeek()">
+          Sao chép tuần trước
+        </button>
+        <button nz-button nzType="primary" class="btn-crimson" (click)="openEmployeeModal()">
+          + Thêm nhân viên
+        </button>
+      </div>
+    }
+  </div>
+
+  <div class="schedule-toolbar">
+    <div class="week-nav">
+      <button nz-button nzType="default" (click)="changeWeek(-7)">← Tuần trước</button>
+      <div class="week-range-pill">{{ weekRangeLabel() }}</div>
+      <button nz-button nzType="default" (click)="changeWeek(7)">Tuần sau →</button>
+      <button nz-button nzType="link" (click)="goToCurrentWeek()">Tuần này</button>
+    </div>
+
+    <div class="filter-group">
+      <input
+        nz-input
+        [(ngModel)]="searchKeyword"
+        placeholder="Tìm tên hoặc mã NV..."
+        class="search-input" />
+      <nz-select [(ngModel)]="selectedPosition" class="position-select">
+        <nz-option nzValue="ALL" nzLabel="Tất cả bộ phận"></nz-option>
+        <nz-option nzValue="Quản lý" nzLabel="Quản lý"></nz-option>
+        <nz-option nzValue="Nhân viên ngoài" nzLabel="Nhân viên ngoài"></nz-option>
+        <nz-option nzValue="Bếp" nzLabel="Bếp"></nz-option>
+      </nz-select>
+    </div>
+  </div>
+
+  <div class="schedule-table-wrap">
+    <table class="schedule-table">
+      <thead>
+        <tr>
+          <th class="col-employee">Nhân viên</th>
+          @for (day of weekDays(); track day.dateStr) {
+            <th class="col-day" [class.is-today]="day.isToday">
+              <div class="day-name">{{ day.dayLabel }}</div>
+              <div class="day-date">{{ day.shortDate }}</div>
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (emp of filteredEmployees; track emp.id) {
+          <tr>
+            <td class="cell-employee">
+              <div class="emp-info">
+                <nz-avatar [nzSize]="34" [nzText]="emp.fullName.charAt(0)" class="emp-avatar"></nz-avatar>
+                <div>
+                  <div class="emp-name">{{ emp.fullName }}</div>
+                  <div class="emp-meta">
+                    <span>{{ emp.employeeCode }}</span>
+                    <span>·</span>
+                    <span>{{ emp.positionLabel }}</span>
+                  </div>
+                </div>
+              </div>
+            </td>
+
+            @for (day of weekDays(); track day.dateStr) {
+              <td
+                class="cell-shift"
+                [class.is-today-col]="day.isToday"
+                [class.is-editable]="canEdit()"
+                (click)="openShiftModal(emp, day)">
+                @if (getScheduleCell(emp.id, day.dateStr); as item) {
+                  <div class="shift-pill" [ngClass]="getShiftBadgeClass(item)">
+                    <div class="shift-title">{{ item.shiftName }}</div>
+                    @if (!item.isDayOff) {
+                      <div class="shift-time">{{ item.startTime }} - {{ item.endTime }}</div>
+                    } @else {
+                      <div class="shift-time">Nghỉ</div>
+                    }
+                    @if (item.note) {
+                      <div class="shift-note" [title]="item.note">{{ item.note }}</div>
+                    }
+                  </div>
+                } @else {
+                  <div class="shift-empty">
+                    {{ canEdit() ? '+ Xếp ca' : '—' }}
+                  </div>
+                }
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal xếp ca / ngày nghỉ -->
+<nz-modal
+  [(nzVisible)]="isShiftModalOpen"
+  nzTitle="Xếp lịch làm việc"
+  [nzFooter]="null"
+  [nzWidth]="520"
+  [nzCentered]="true"
+  (nzOnCancel)="isShiftModalOpen = false">
+  <ng-container *nzModalContent>
+    @if (modalEmployee && modalDay) {
+      <div class="modal-target-summary">
+        <strong>{{ modalEmployee.fullName }}</strong>
+        <span>({{ modalEmployee.positionLabel }})</span>
+        <span>·</span>
+        <nz-tag nzColor="volcano">{{ modalDay.dayLabel }}, {{ modalDay.shortDate }}</nz-tag>
+      </div>
+
+      <div class="modal-form">
+        <div class="dayoff-toggle-row">
+          <div>
+            <div class="toggle-title">Đánh dấu ngày nghỉ</div>
+            <div class="toggle-sub">Bật nếu nhân viên được nghỉ trong ngày này</div>
+          </div>
+          <nz-switch [(ngModel)]="modalIsDayOff"></nz-switch>
+        </div>
+
+        @if (!modalIsDayOff) {
+          <div class="form-field">
+            <label>Ca làm mẫu</label>
+            <nz-select
+              [(ngModel)]="modalShiftTemplateId"
+              nzSize="large"
+              (ngModelChange)="onTemplateChange($event)">
+              @for (tpl of workShiftTemplates(); track tpl.id) {
+                <nz-option
+                  [nzValue]="tpl.id"
+                  [nzLabel]="tpl.name + ' (' + tpl.startTime + ' - ' + tpl.endTime + ')'">
+                </nz-option>
+              }
+            </nz-select>
+          </div>
+
+          <div class="time-row">
+            <div class="form-field">
+              <label>Giờ bắt đầu</label>
+              <input nz-input nzSize="large" type="time" [(ngModel)]="modalStartTime" />
+            </div>
+            <div class="form-field">
+              <label>Giờ kết thúc</label>
+              <input nz-input nzSize="large" type="time" [(ngModel)]="modalEndTime" />
+            </div>
+          </div>
+        }
+
+        <div class="form-field">
+          <label>Ghi chú (tùy chọn)</label>
+          <input
+            nz-input
+            nzSize="large"
+            [(ngModel)]="modalNote"
+            placeholder="VD: Hỗ trợ bàn VIP, Nghỉ phép năm..." />
+        </div>
+
+        <div class="modal-actions">
+          @if (editingScheduleId) {
+            <button nz-button nzType="default" nzDanger [nzLoading]="isSavingShift" (click)="deleteShift()">
+              Xóa lịch
+            </button>
+          }
+          <div class="right-actions">
+            <button nz-button nzType="default" (click)="isShiftModalOpen = false">Đóng</button>
+            <button
+              nz-button
+              nzType="primary"
+              class="btn-crimson"
+              [nzLoading]="isSavingShift"
+              (click)="saveShift()">
+              Lưu lịch
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+  </ng-container>
+</nz-modal>
+
+<!-- Modal thêm nhân viên -->
+<nz-modal
+  [(nzVisible)]="isEmployeeModalOpen"
+  nzTitle="Thêm nhân viên mới"
+  [nzFooter]="null"
+  [nzWidth]="460"
+  [nzCentered]="true"
+  (nzOnCancel)="isEmployeeModalOpen = false">
+  <ng-container *nzModalContent>
+    <div class="modal-form">
+      <div class="form-field">
+        <label>Mã nhân viên</label>
+        <input nz-input nzSize="large" [(ngModel)]="newEmpCode" placeholder="VD: NV007" />
+      </div>
+
+      <div class="form-field">
+        <label>Họ và tên</label>
+        <input nz-input nzSize="large" [(ngModel)]="newEmpName" placeholder="Nhập họ tên nhân viên..." />
+      </div>
+
+      <div class="form-field">
+        <label>Bộ phận</label>
+        <nz-select [(ngModel)]="newEmpPosition" nzSize="large">
+          <nz-option [nzValue]="1" nzLabel="Quản lý"></nz-option>
+          <nz-option [nzValue]="2" nzLabel="Nhân viên ngoài"></nz-option>
+          <nz-option [nzValue]="3" nzLabel="Bếp"></nz-option>
+        </nz-select>
+      </div>
+
+      <div class="modal-actions">
+        <span></span>
+        <div class="right-actions">
+          <button nz-button nzType="default" (click)="isEmployeeModalOpen = false">Hủy</button>
+          <button
+            nz-button
+            nzType="primary"
+            class="btn-crimson"
+            [nzLoading]="isSavingEmployee"
+            (click)="saveEmployee()">
+            Thêm nhân viên
+          </button>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+</nz-modal>

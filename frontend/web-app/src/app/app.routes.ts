@@ -4,6 +4,7 @@ import { AdminLayoutComponent } from './layout/admin-layout/admin-layout.compone
 import { HomeComponent } from './features/home/home.component';
 import { NewsfeedPageComponent } from './features/newsfeed/newsfeed-page.component';
 import { WorkspaceModulePageComponent } from './features/workspace/workspace-module-page.component';
+import { WeeklyScheduleComponent } from './features/employees/weekly-schedule.component';
 import { authGuard, roleGuard } from './core/guards/role.guard';
 
 export const routes: Routes = [
@@ -114,18 +115,8 @@ export const routes: Routes = [
       },
       {
         path: 'employees',
-        component: WorkspaceModulePageComponent,
-        canActivate: [roleGuard(['SuperAdmin', 'BranchManager', 'Staff', 'Kitchen'])],
-        data: {
-          title: 'Nhân sự, Lịch làm việc & Tính lương',
-          subtitle: 'Xếp lịch ca làm theo tuần, chấm công Check-in/Check-out và tổng hợp bảng công, bảng lương.',
-          moduleKey: 'employees',
-          highlights: [
-            'Lịch làm việc theo tuần (Ca sáng / chiều / tối)',
-            'Check-in / Check-out giờ làm thực tế',
-            'Bảng công, phụ cấp, thưởng & phiếu lương'
-          ]
-        }
+        component: WeeklyScheduleComponent,
+        canActivate: [roleGuard(['SuperAdmin', 'BranchManager', 'Staff', 'Kitchen'])]
       },
       {
         path: 'invoices',

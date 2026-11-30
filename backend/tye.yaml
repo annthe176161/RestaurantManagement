@@ -18,6 +18,12 @@ services:
       - protocol: http
         port: 5002
 
+  - name: employee-service
+    project: services/EmployeeService/src/RestaurantManagement.EmployeeService.HttpApi.Host/RestaurantManagement.EmployeeService.HttpApi.Host.csproj
+    bindings:
+      - protocol: http
+        port: 5003
+
   - name: menu-service
     project: services/MenuService/src/RestaurantManagement.MenuService.HttpApi.Host/RestaurantManagement.MenuService.HttpApi.Host.csproj
     bindings:
