@@ -1,0 +1,13 @@
+**/.git
+**/.vs
+**/.vscode
+**/.idea
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/.angular
+**/.tye
+**/appsettings.Development.json
+**/appsettings.Local.json
+.env

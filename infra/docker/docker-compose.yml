@@ -1,0 +1,83 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: rm-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-YourStrong@Passw0rd}"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: rm-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  redis:
+    image: redis:7-alpine
+    container_name: rm-redis
+    ports:
+      - "6379:6379"
+
+  branch-service:
+    build:
+      context: ../..
+      dockerfile: infra/docker/BackendService.Dockerfile
+      args:
+        SERVICE_NAME: BranchService
+    container_name: rm-branch-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      ConnectionStrings__Default: "Server=sqlserver;Database=RM_BranchDb;User Id=sa;Password=${MSSQL_SA_PASSWORD:-YourStrong@Passw0rd};TrustServerCertificate=True;MultipleActiveResultSets=true;"
+    ports:
+      - "5002:8080"
+    depends_on:
+      - sqlserver
+
+  menu-service:
+    build:
+      context: ../..
+      dockerfile: infra/docker/BackendService.Dockerfile
+      args:
+        SERVICE_NAME: MenuService
+    container_name: rm-menu-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      ConnectionStrings__Default: "Server=sqlserver;Database=RM_MenuDb;User Id=sa;Password=${MSSQL_SA_PASSWORD:-YourStrong@Passw0rd};TrustServerCertificate=True;MultipleActiveResultSets=true;"
+    ports:
+      - "5004:8080"
+    depends_on:
+      - sqlserver
+
+  api-gateway:
+    build:
+      context: ../..
+      dockerfile: infra/docker/ApiGateway.Dockerfile
+    container_name: rm-api-gateway
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      App__CorsOrigins: "${CORS_ORIGINS:-*}"
+      ReverseProxy__Clusters__branch-cluster__Destinations__destination1__Address: "http://branch-service:8080/"
+      ReverseProxy__Clusters__menu-cluster__Destinations__destination1__Address: "http://menu-service:8080/"
+    ports:
+      - "5000:8080"
+    depends_on:
+      - branch-service
+      - menu-service
+
+  web-app:
+    build:
+      context: ../..
+      dockerfile: infra/docker/WebApp.Dockerfile
+    container_name: rm-web-app
+    ports:
+      - "4210:80"
+    depends_on:
+      - api-gateway
+
+volumes:
+  sqlserver_data:
