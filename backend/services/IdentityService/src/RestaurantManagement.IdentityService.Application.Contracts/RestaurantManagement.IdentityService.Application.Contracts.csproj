@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>RestaurantManagement.IdentityService</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Volo.Abp.Ddd.Application.Contracts" Version="$(AbpVersion)" />
+    <ProjectReference Include="..\RestaurantManagement.IdentityService.Domain.Shared\RestaurantManagement.IdentityService.Domain.Shared.csproj" />
+  </ItemGroup>
+</Project>

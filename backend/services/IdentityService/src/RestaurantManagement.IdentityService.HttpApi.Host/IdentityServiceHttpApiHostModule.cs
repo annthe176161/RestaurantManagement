@@ -14,6 +14,7 @@ namespace RestaurantManagement.IdentityService;
     typeof(AbpAutofacModule),
     typeof(AbpAspNetCoreMvcModule),
     typeof(AbpSwashbuckleModule),
+    typeof(IdentityServiceApplicationContractsModule),
     typeof(IdentityServiceEntityFrameworkCoreModule)
 )]
 public class IdentityServiceHttpApiHostModule : AbpModule

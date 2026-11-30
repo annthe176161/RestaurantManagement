@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
+using RestaurantManagement.IdentityService.Auth;
 using Volo.Abp.AspNetCore.Mvc;
 using Volo.Abp.Identity;
 using IdentityUser = Volo.Abp.Identity.IdentityUser;
@@ -233,38 +234,4 @@ public class AuthController : AbpControllerBase
 
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
-}
-
-public class LoginRequestDto
-{
-    public string UserNameOrEmail { get; set; } = string.Empty;
-    public string Password { get; set; } = string.Empty;
-}
-
-public class LoginResponseDto : UserProfileDto
-{
-    public string AccessToken { get; set; } = string.Empty;
-}
-
-public class UserProfileDto
-{
-    public Guid UserId { get; set; }
-    public string UserName { get; set; } = string.Empty;
-    public string? Email { get; set; }
-    public string? Name { get; set; }
-    public string? PhoneNumber { get; set; }
-    public string[] Roles { get; set; } = [];
-}
-
-public class UpdateProfileDto
-{
-    public string? Name { get; set; }
-    public string? Email { get; set; }
-    public string? PhoneNumber { get; set; }
-}
-
-public class ChangePasswordDto
-{
-    public string CurrentPassword { get; set; } = string.Empty;
-    public string NewPassword { get; set; } = string.Empty;
 }
