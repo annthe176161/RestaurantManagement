@@ -1,4 +1,22 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.schedule-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
 .schedule-banner {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -31,6 +49,7 @@
 }
 
 .schedule-toolbar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -141,10 +160,12 @@
 }
 
 .schedule-table-wrap {
+  flex: 1;
+  min-height: 0;
   background: #fff;
   border-radius: 14px;
   border: 1px solid #eadfd4;
-  overflow-x: auto;
+  overflow: auto;
   box-shadow: 0 6px 20px rgba(25, 19, 17, 0.05);
 }
 
@@ -166,6 +187,9 @@
   }
 
   thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
     background: #faf6f2;
     text-align: center;
     padding: 12px 10px;
@@ -509,4 +533,178 @@
     background-color: var(--accent-crimson-hover) !important;
     border-color: var(--accent-crimson-hover) !important;
   }
+}
+
+.empty-row {
+  text-align: center;
+  padding: 28px 16px;
+  color: #8c7b73;
+  font-size: 13px;
+}
+
+.schedule-pagination {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px 18px;
+  background: #fff;
+  border-radius: 12px;
+  border: 1px solid #eadfd4;
+}
+
+.pagination-summary {
+  font-size: 13px;
+  color: #6b5b53;
+  font-weight: 500;
+}
+
+.emp-salary-meta {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-crimson);
+}
+
+.field-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #7c6b63;
+}
+
+.switch-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.payroll-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.payroll-period {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+
+  label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+}
+
+.payroll-rule-note {
+  font-size: 12px;
+  color: #6b5b53;
+  background: #faf6f2;
+  border: 1px solid #eadfd4;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.payroll-table-wrap {
+  max-height: 440px;
+  overflow: auto;
+  border: 1px solid #eadfd4;
+  border-radius: 10px;
+}
+
+.payroll-table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: 10px 12px;
+    border-bottom: 1px solid #f0e6dc;
+    text-align: left;
+    font-size: 13px;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    background: #faf6f2;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+}
+
+.payroll-code {
+  font-size: 11px;
+  color: #8c7b73;
+}
+
+.payroll-excess {
+  font-size: 11px;
+  color: #cf1322;
+  font-weight: 600;
+}
+
+.payroll-deduct {
+  color: #cf1322;
+  font-weight: 600;
+}
+
+.payroll-net {
+  font-weight: 700;
+  color: var(--accent-crimson);
+}
+
+.manual-time-input {
+  width: 132px !important;
+  min-width: 132px;
+}
+
+.template-settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.template-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #eadfd4;
+  background: #faf6f2;
+}
+
+.tpl-name {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--text-primary);
+  min-width: 90px;
+}
+
+.tpl-times {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.live-time-preview {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--accent-crimson);
+  background: #fff;
+  border: 1px solid #eadfd4;
+  border-radius: 999px;
+  padding: 3px 12px;
 }

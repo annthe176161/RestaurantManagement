@@ -22,7 +22,6 @@
 
     <div class="sider-footer">
       <a routerLink="/" class="back-public-btn">
-        <span>←</span>
         <span>Về trang Khách hàng</span>
       </a>
     </div>
@@ -33,9 +32,68 @@
       <div class="header-left">
         <span class="workspace-badge">Không gian làm việc</span>
         <nz-tag nzColor="volcano">{{ currentRoleLabel() }}</nz-tag>
+        @if (branchCtx.isSuperAdmin()) {
+          <nz-select
+            [ngModel]="branchCtx.selectedBranchId()"
+            (ngModelChange)="branchCtx.setSelectedBranch($event)"
+            nzPlaceHolder="Tất cả cơ sở"
+            style="width: 220px; margin-left: 8px;">
+            <nz-option [nzValue]="null" nzLabel="Tất cả cơ sở"></nz-option>
+            @for (b of branchCtx.branches(); track b.id) {
+              <nz-option [nzValue]="b.id" [nzLabel]="b.name"></nz-option>
+            }
+          </nz-select>
+        } @else {
+          <nz-tag nzColor="blue" style="margin-left: 4px;">
+            Cơ sở: {{ branchCtx.activeBranchName() }}
+          </nz-tag>
+        }
       </div>
 
       <div class="header-right">
+        <button
+          type="button"
+          class="bell-trigger"
+          nz-dropdown
+          nzTrigger="click"
+          [nzDropdownMenu]="notifyMenu"
+          nzPlacement="bottomRight">
+          <nz-badge [nzCount]="notifyService.unreadCount()" [nzOverflowCount]="99">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+          </nz-badge>
+        </button>
+
+        <nz-dropdown-menu #notifyMenu="nzDropdownMenu">
+          <div class="notify-panel">
+            <div class="notify-panel-header">
+              <strong>Thông báo Realtime</strong>
+              @if (notifyService.notifications().length > 0) {
+                <button type="button" class="notify-action-link" (click)="notifyService.markAllRead()">
+                  Đánh dấu đã đọc
+                </button>
+              }
+            </div>
+
+            <div class="notify-list">
+              @for (n of notifyService.notifications(); track n.id) {
+                <div
+                  class="notify-item"
+                  [class.unread]="!n.isRead"
+                  (click)="onNotificationClick(n)">
+                  <div class="notify-item-title">{{ n.title }}</div>
+                  <div class="notify-item-msg">{{ n.message }}</div>
+                  <div class="notify-item-time">{{ n.createdAt }}</div>
+                </div>
+              } @empty {
+                <div class="notify-empty">Chưa có thông báo mới.</div>
+              }
+            </div>
+          </div>
+        </nz-dropdown-menu>
+
         <app-account-menu [darkHeader]="false" />
       </div>
     </nz-header>

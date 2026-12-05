@@ -1,5 +1,6 @@
 using Microsoft.OpenApi.Models;
 using RestaurantManagement.BranchService.EntityFrameworkCore;
+using RestaurantManagement.BranchService.Hubs;
 using Volo.Abp;
 using Volo.Abp.AspNetCore.Mvc;
 using Volo.Abp.Autofac;
@@ -26,6 +27,8 @@ public class BranchServiceHttpApiHostModule : AbpModule
             options.DocInclusionPredicate((docName, description) => true);
             options.CustomSchemaIds(type => type.FullName);
         });
+
+        context.Services.AddSignalR();
 
         context.Services.AddCors(options =>
         {
@@ -54,6 +57,7 @@ public class BranchServiceHttpApiHostModule : AbpModule
         });
         app.UseConfiguredEndpoints(endpoints =>
         {
+            endpoints.MapHub<ChatHub>("/hubs/chat");
             endpoints.MapGet("/", () => Results.Redirect("/swagger"));
         });
     }

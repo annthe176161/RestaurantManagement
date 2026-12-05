@@ -1,0 +1,305 @@
+<div class="payroll-page">
+  <div class="payroll-banner">
+    <div>
+      <h1>{{ canManagePayroll() ? 'Bảng lương nhân viên' : 'Bảng lương cá nhân' }}</h1>
+      <p>
+        @if (canManagePayroll()) {
+          Tổng hợp lương cứng, giờ công thực tế, phụ cấp, thưởng, công nợ / ứng lương và thực nhận theo tháng.
+        } @else {
+          Chỉ hiển thị thông tin lương, phụ cấp, công nợ và ngày công của riêng bạn.
+        }
+      </p>
+    </div>
+
+    <div class="banner-actions">
+      <nz-select [(ngModel)]="payrollMonth" (ngModelChange)="loadPayroll()" style="width: 120px;">
+        @for (m of [1,2,3,4,5,6,7,8,9,10,11,12]; track m) {
+          <nz-option [nzValue]="m" [nzLabel]="'Tháng ' + m"></nz-option>
+        }
+      </nz-select>
+      <nz-select [(ngModel)]="payrollYear" (ngModelChange)="loadPayroll()" style="width: 112px;">
+        @for (y of [2025, 2026, 2027, 2028]; track y) {
+          <nz-option [nzValue]="y" [nzLabel]="'Năm ' + y"></nz-option>
+        }
+      </nz-select>
+    </div>
+  </div>
+
+  @if (canManagePayroll()) {
+    <div class="summary-cards">
+      <div class="summary-card">
+        <span class="card-label">Tổng quỹ lương thực nhận</span>
+        <strong class="card-value crimson">{{ totalNetSalary() | number:'1.0-0' }}đ</strong>
+      </div>
+      <div class="summary-card">
+        <span class="card-label">Tổng phụ cấp &amp; thưởng</span>
+        <strong class="card-value">{{ totalAllowanceBonus() | number:'1.0-0' }}đ</strong>
+      </div>
+      <div class="summary-card">
+        <span class="card-label">Tổng công nợ &amp; khấu trừ</span>
+        <strong class="card-value danger">-{{ totalDebtDeduction() | number:'1.0-0' }}đ</strong>
+      </div>
+    </div>
+
+    <div class="payroll-toolbar">
+      <div class="toolbar-summary">
+        Kỳ lương: <strong>Tháng {{ payrollMonth }}/{{ payrollYear }}</strong> ·
+        <strong>{{ filteredItems.length }}</strong> nhân viên
+      </div>
+
+      <div class="filter-group">
+        <input
+          nz-input
+          nzSize="large"
+          [(ngModel)]="searchKeyword"
+          (ngModelChange)="onFilterChange()"
+          placeholder="Tìm tên hoặc mã NV..."
+          class="search-input" />
+        <nz-select
+          [(ngModel)]="selectedPosition"
+          (ngModelChange)="onFilterChange()"
+          nzSize="large"
+          class="position-select">
+          <nz-option nzValue="ALL" nzLabel="Tất cả bộ phận"></nz-option>
+          <nz-option nzValue="Quản lý" nzLabel="Quản lý"></nz-option>
+          <nz-option nzValue="Phục vụ" nzLabel="Phục vụ"></nz-option>
+          <nz-option nzValue="Bếp" nzLabel="Bếp"></nz-option>
+        </nz-select>
+      </div>
+    </div>
+  }
+
+  <div class="payroll-table-wrap">
+    <table class="payroll-table">
+      <thead>
+        <tr>
+          <th>Nhân viên</th>
+          <th>Lương cứng / Đơn giá</th>
+          <th>Công / Nghỉ</th>
+          <th>Phụ cấp</th>
+          <th>Thưởng</th>
+          <th>Công nợ / Khấu trừ</th>
+          <th>Thực nhận</th>
+          <th>Trạng thái</th>
+          <th class="col-actions">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of pagedItems; track item.employeeId) {
+          <tr>
+            <td>
+              <div class="emp-info">
+                <nz-avatar [nzSize]="34" [nzText]="item.fullName.charAt(0)" class="emp-avatar"></nz-avatar>
+                <div>
+                  <div class="emp-name">{{ item.fullName }}</div>
+                  <div class="emp-meta">
+                    <span>{{ item.employeeCode }}</span>
+                    <span>·</span>
+                    <span>{{ item.positionLabel }}</span>
+                  </div>
+                </div>
+              </div>
+            </td>
+            <td>
+              @if (item.isMonthlySalary) {
+                <span>{{ item.baseSalary | number:'1.0-0' }}đ/tháng</span>
+              } @else {
+                <span>{{ item.hourlyRate | number:'1.0-0' }}đ/giờ</span>
+              }
+            </td>
+            <td>
+              @if (item.isMonthlySalary) {
+                <span>Nghỉ {{ item.offDays }} / {{ item.allowedOffDays }} ngày</span>
+                @if (item.excessOffDays > 0) {
+                  <div class="sub-warn">Vượt {{ item.excessOffDays }} ngày (-{{ item.deductionAmount | number:'1.0-0' }}đ)</div>
+                }
+              } @else {
+                <span>{{ item.totalWorkedHours }} giờ</span>
+              }
+            </td>
+            <td class="plus-text">+{{ item.allowance | number:'1.0-0' }}đ</td>
+            <td class="plus-text">+{{ item.bonus | number:'1.0-0' }}đ</td>
+            <td class="minus-text">
+              -{{ (item.deductionAmount + item.manualDeduction) | number:'1.0-0' }}đ
+            </td>
+            <td class="net-text">{{ item.netSalary | number:'1.0-0' }}đ</td>
+            <td>
+              <nz-tag
+                [nzColor]="
+                  item.status === 3 ? 'success' : item.status === 2 ? 'processing' : 'default'
+                ">
+                {{ getStatusLabel(item.status) }}
+              </nz-tag>
+            </td>
+            <td class="cell-actions">
+              <div class="action-btns">
+                @if (canManagePayroll()) {
+                  <button
+                    type="button"
+                    class="icon-action-btn"
+                    nz-tooltip
+                    nzTooltipTitle="Điều chỉnh lương & công nợ"
+                    (click)="openAdjustModal(item)">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 20h9" />
+                      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                    </svg>
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="icon-action-btn primary"
+                  nz-tooltip
+                  nzTooltipTitle="Xem chi tiết phiếu lương"
+                  (click)="openDetailModal(item)">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="9" class="empty-row">Chưa có dữ liệu nhân viên trong kỳ lương này.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (filteredItems.length > 0) {
+    <div class="payroll-pagination">
+      <span class="pagination-summary">
+        Hiển thị {{ pagedItems.length }} / {{ filteredItems.length }} nhân viên
+      </span>
+      <nz-pagination
+        [nzPageIndex]="pageIndex"
+        [nzTotal]="filteredItems.length"
+        [nzPageSize]="pageSize"
+        [nzPageSizeOptions]="pageSizeOptions"
+        nzShowSizeChanger
+        (nzPageIndexChange)="onPageIndexChange($event)"
+        (nzPageSizeChange)="onPageSizeChange($event)">
+      </nz-pagination>
+    </div>
+  }
+</div>
+
+<!-- Modal điều chỉnh phụ cấp / thưởng / công nợ -->
+<nz-modal
+  [(nzVisible)]="isAdjustModalOpen"
+  nzTitle="Điều chỉnh lương & công nợ"
+  [nzFooter]="null"
+  [nzWidth]="460"
+  [nzCentered]="true"
+  (nzOnCancel)="isAdjustModalOpen = false">
+  <ng-container *nzModalContent>
+    @if (adjustItem) {
+      <div class="modal-form">
+        <div class="modal-target">
+          <strong>{{ adjustItem.fullName }}</strong> ({{ adjustItem.employeeCode }} · {{ adjustItem.positionLabel }})
+        </div>
+
+        <div class="form-field">
+          <label>Phụ cấp (VNĐ)</label>
+          <input nz-input type="number" min="0" step="50000" nzSize="large" [(ngModel)]="formAllowance" />
+        </div>
+
+        <div class="form-field">
+          <label>Thưởng (VNĐ)</label>
+          <input nz-input type="number" min="0" step="50000" nzSize="large" [(ngModel)]="formBonus" />
+        </div>
+
+        <div class="form-field">
+          <label>Công nợ / Ứng lương / Khấu trừ khác (VNĐ)</label>
+          <input nz-input type="number" min="0" step="50000" nzSize="large" [(ngModel)]="formManualDeduction" />
+        </div>
+
+        <div class="form-field">
+          <label>Trạng thái bảng lương</label>
+          <nz-select [(ngModel)]="formStatus" nzSize="large">
+            <nz-option [nzValue]="1" nzLabel="Nháp"></nz-option>
+            <nz-option [nzValue]="2" nzLabel="Đã chốt"></nz-option>
+            <nz-option [nzValue]="3" nzLabel="Đã trả"></nz-option>
+          </nz-select>
+        </div>
+
+        <div class="modal-actions">
+          <span></span>
+          <div class="right-actions">
+            <button nz-button nzType="default" (click)="isAdjustModalOpen = false">Hủy</button>
+            <button
+              nz-button
+              nzType="primary"
+              class="btn-crimson"
+              [nzLoading]="isSavingAdjust"
+              (click)="saveAdjustment()">
+              Lưu điều chỉnh
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+  </ng-container>
+</nz-modal>
+
+<!-- Modal chi tiết phiếu lương theo ngày -->
+<nz-modal
+  [(nzVisible)]="isDetailModalOpen"
+  nzTitle="Phiếu lương chi tiết theo ngày"
+  [nzFooter]="null"
+  [nzWidth]="840"
+  [nzCentered]="true"
+  (nzOnCancel)="isDetailModalOpen = false">
+  <ng-container *nzModalContent>
+    @if (detailData(); as detail) {
+      <div class="modal-target" style="margin-bottom: 14px;">
+        <strong>{{ detail.fullName }}</strong> ({{ detail.employeeCode }} · {{ detail.positionLabel }}) —
+        @if (detail.isMonthlySalary) {
+          Lương cứng: <strong>{{ detail.baseSalary | number:'1.0-0' }}đ</strong> ·
+          Nghỉ: <strong>{{ detail.offDays }} / {{ detail.allowedOffDays }}</strong> ngày
+        } @else {
+          Đơn giá: <strong>{{ detail.hourlyRate | number:'1.0-0' }}đ/giờ</strong> ·
+          Tổng giờ: <strong>{{ detail.totalWorkedHours }} giờ</strong>
+        }
+      </div>
+
+      <div class="detail-table-wrap">
+        <table class="payroll-table">
+          <thead>
+            <tr>
+              <th>Ngày</th>
+              <th>Thứ</th>
+              <th>Ca dự kiến</th>
+              <th>Giờ vào</th>
+              <th>Giờ ra</th>
+              <th>Giờ làm</th>
+              <th>Nghỉ</th>
+              <th>Ghi chú</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (d of detail.days; track d.workDate) {
+              <tr>
+                <td>{{ d.workDate }}</td>
+                <td>{{ d.dayOfWeekLabel }}</td>
+                <td>{{ d.scheduledShift }}</td>
+                <td>{{ d.checkInTime || '—' }}</td>
+                <td>{{ d.checkOutTime || '—' }}</td>
+                <td>{{ d.workedHours > 0 ? d.workedHours + 'h' : '—' }}</td>
+                <td>{{ d.offDayCount > 0 ? d.offDayCount + ' ngày' : '—' }}</td>
+                <td>{{ d.note || '—' }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="8" class="empty-row">Chưa có dữ liệu lịch hoặc chấm công trong tháng này.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </ng-container>
+</nz-modal>

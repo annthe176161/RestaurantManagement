@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -7,22 +7,9 @@ import { NzTagModule } from 'ng-zorro-antd/tag';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzDividerModule } from 'ng-zorro-antd/divider';
 import { NzMessageService } from 'ng-zorro-antd/message';
-
-export interface NewsfeedPostItem {
-  id: string;
-  branchName: string;
-  authorName: string;
-  publishedAt: string;
-  category: 'Khuyến mãi' | 'Món mới' | 'Sự kiện';
-  title: string;
-  content: string;
-  mediaType?: 'image' | 'video';
-  mediaUrl?: string;
-  posterUrl?: string;
-  likes: number;
-  comments: number;
-  likedByMe?: boolean;
-}
+import { AuthService } from '../../core/auth/auth.service';
+import { NewsfeedPostItem } from '../../core/models/newsfeed.model';
+import { NewsfeedApiService } from '../../core/services/newsfeed-api.service';
 
 @Component({
   selector: 'app-newsfeed-page',
@@ -39,11 +26,14 @@ export interface NewsfeedPostItem {
   templateUrl: './newsfeed-page.component.html',
   styleUrl: './newsfeed-page.component.scss'
 })
-export class NewsfeedPageComponent {
+export class NewsfeedPageComponent implements OnInit {
+  private readonly newsfeedApi = inject(NewsfeedApiService);
+  readonly auth = inject(AuthService);
+
   searchText = '';
   selectedFilter = 'Tất cả';
   filters = ['Tất cả', 'Khuyến mãi', 'Món mới', 'Sự kiện'];
-  visibleCount = 3;
+  visibleCount = 6;
 
   allPosts: NewsfeedPostItem[] = [
     {
@@ -120,6 +110,26 @@ export class NewsfeedPageComponent {
   ];
 
   constructor(private readonly message: NzMessageService) {}
+
+  ngOnInit(): void {
+    this.newsfeedApi.getPosts().subscribe({
+      next: (dbPosts) => {
+        if (dbPosts && dbPosts.length > 0) {
+          const normalized = dbPosts.map((p) => ({
+            ...p,
+            category: p.category as NewsfeedPostItem['category'],
+            mediaType: (p.mediaType as NewsfeedPostItem['mediaType']) || undefined,
+            mediaUrl: p.mediaUrl ? this.newsfeedApi.resolveMediaUrl(p.mediaUrl) : undefined
+          }));
+          this.allPosts = [...normalized, ...this.allPosts];
+        }
+      }
+    });
+  }
+
+  get canManagePosts(): boolean {
+    return this.auth.hasRole('SuperAdmin') || this.auth.hasRole('BranchManager');
+  }
 
   get filteredPosts(): NewsfeedPostItem[] {
     const keyword = this.searchText.trim().toLowerCase();

@@ -1,0 +1,320 @@
+<div class="invoices-page">
+  <div class="invoices-banner">
+    <div>
+      <h1>Hóa đơn nhập hàng &amp; AI OCR</h1>
+      <p>
+        Quản lý hóa đơn theo từng mảng (Rau, Thịt, Rượu, Nước ngọt, Gia vị), nhập theo ngày hoặc dùng AI đọc ảnh hóa đơn.
+      </p>
+    </div>
+
+    <div class="banner-actions">
+      <nz-select [(ngModel)]="selectedMonth" (ngModelChange)="loadInvoices()" style="width: 112px;">
+        @for (m of [1,2,3,4,5,6,7,8,9,10,11,12]; track m) {
+          <nz-option [nzValue]="m" [nzLabel]="'Tháng ' + m"></nz-option>
+        }
+      </nz-select>
+      <nz-select [(ngModel)]="selectedYear" (ngModelChange)="loadInvoices()" style="width: 112px;">
+        @for (y of [2025, 2026, 2027, 2028]; track y) {
+          <nz-option [nzValue]="y" [nzLabel]="'Năm ' + y"></nz-option>
+        }
+      </nz-select>
+      @if (!activeCategory) {
+        <button nz-button nzType="default" (click)="openCategoryModal()">
+          + Thêm hạng mục
+        </button>
+      }
+      <button nz-button nzType="default" (click)="openOcrModal()">
+        AI đọc hóa đơn
+      </button>
+      <button nz-button nzType="primary" class="btn-crimson" (click)="openManualModal()">
+        + Nhập hóa đơn
+      </button>
+    </div>
+  </div>
+
+  @if (!activeCategory) {
+    <!-- LEVEL 1: Bảng tổng hợp chi phí hóa đơn & nhập hàng -->
+    <div class="summary-sheet-wrap">
+      <table class="summary-sheet-table">
+        <thead>
+          <tr>
+            <th class="col-stt">순번</th>
+            <th>품목 (Hạng mục)</th>
+            <th class="col-money">금액 (Số tiền)</th>
+            <th class="col-paid">결제</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of summary().categoryTotals; track c.category; let idx = $index) {
+            <tr class="summary-row" (click)="selectCategoryCard(c.category)">
+              <td class="col-stt">{{ idx + 1 }}</td>
+              <td class="col-cat-name">
+                <span>{{ c.category }}</span>
+                <span class="cat-count-hint">({{ c.count }} hóa đơn)</span>
+              </td>
+              <td class="col-money">{{ c.totalAmount | number:'1.0-0' }} đ</td>
+              <td class="col-paid" (click)="$event.stopPropagation()">
+                <input
+                  type="checkbox"
+                  class="paid-checkbox"
+                  [checked]="isCategoryPaid(c.category)"
+                  (change)="toggleCategoryPaid(c.category, $event)" />
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4" class="empty-row">
+                Chưa có hạng mục nào trong cơ sở dữ liệu. Hãy bấm "+ Thêm hạng mục" để tạo mới.
+              </td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr class="summary-total-row">
+            <td colspan="2" class="total-label-cell">Tổng</td>
+            <td class="total-value-cell">{{ summary().monthlyTotal | number:'1.0-0' }} đ</td>
+            <td class="total-empty-cell"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  } @else {
+    <!-- LEVEL 2: Chi tiết hóa đơn của hạng mục đang chọn -->
+    <div class="invoices-toolbar">
+      <div class="toolbar-summary" style="display: flex; align-items: center; gap: 12px;">
+        <button nz-button nzType="default" (click)="backToSummary()">
+          Quay lại bảng tổng hợp
+        </button>
+        <span>
+          <strong>{{ activeCategory }}</strong> · Tổng:
+          <strong style="color: var(--accent-crimson);">{{ activeCategoryTotal | number:'1.0-0' }} đ</strong>
+        </span>
+      </div>
+
+      <div class="filter-group">
+        <input
+          nz-input
+          type="date"
+          [(ngModel)]="filterDate"
+          (ngModelChange)="onFilterChange()"
+          class="date-input" />
+        <input
+          nz-input
+          nzSize="large"
+          [(ngModel)]="searchKeyword"
+          (ngModelChange)="onFilterChange()"
+          placeholder="Tìm mặt hàng hoặc NCC..."
+          class="search-input" />
+      </div>
+    </div>
+
+    <div class="invoices-table-wrap">
+      <table class="invoices-table">
+        <thead>
+          <tr>
+            <th>Ngày</th>
+            <th>Mặt hàng</th>
+            <th>Nhà cung cấp</th>
+            <th>Số lượng</th>
+            <th>Đơn giá</th>
+            <th>Thành tiền</th>
+            <th>Nguồn</th>
+            <th class="col-actions">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of pagedItems; track item.id) {
+            <tr>
+              <td>{{ item.invoiceDate }}</td>
+              <td><strong>{{ item.itemName }}</strong></td>
+              <td>{{ item.supplierName }}</td>
+              <td>{{ item.quantity }} {{ item.unit }}</td>
+              <td>{{ item.unitPrice | number:'1.0-0' }}đ</td>
+              <td class="amount-cell">{{ item.totalAmount | number:'1.0-0' }}đ</td>
+              <td>
+                <nz-tag [nzColor]="item.source === 'AiOcr' ? 'purple' : 'blue'">
+                  {{ item.source === 'AiOcr' ? 'AI OCR' : 'Thủ công' }}
+                </nz-tag>
+              </td>
+              <td class="cell-actions">
+                <button
+                  type="button"
+                  class="icon-action-btn danger"
+                  nz-tooltip
+                  nzTooltipTitle="Xóa"
+                  nz-popconfirm
+                  nzPopconfirmTitle="Xóa mục hóa đơn này?"
+                  nzOkText="Xóa"
+                  nzCancelText="Hủy"
+                  (nzOnConfirm)="deleteInvoice(item.id)">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="3 6 5 6 21 6" />
+                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                    <path d="M10 11v6" />
+                    <path d="M14 11v6" />
+                    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                  </svg>
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8" class="empty-row">
+                Chưa có hóa đơn nào cho mục {{ activeCategory }} trong tháng {{ selectedMonth }}/{{ selectedYear }}.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (filteredItems.length > 0) {
+      <div class="invoices-pagination">
+        <span class="pagination-summary">
+          Hiển thị {{ pagedItems.length }} / {{ filteredItems.length }} mục
+        </span>
+        <nz-pagination
+          [nzPageIndex]="pageIndex"
+          [nzTotal]="filteredItems.length"
+          [nzPageSize]="pageSize"
+          [nzPageSizeOptions]="pageSizeOptions"
+          nzShowSizeChanger
+          (nzPageIndexChange)="onPageIndexChange($event)"
+          (nzPageSizeChange)="onPageSizeChange($event)">
+        </nz-pagination>
+      </div>
+    }
+  }
+</div>
+
+<nz-modal
+  [(nzVisible)]="isModalOpen"
+  [nzTitle]="modalMode === 'AiOcr' ? 'AI đọc hóa đơn từ hình ảnh' : 'Nhập hóa đơn theo ngày'"
+  [nzFooter]="null"
+  [nzWidth]="920"
+  [nzCentered]="true"
+  (nzOnCancel)="isModalOpen = false">
+  <ng-container *nzModalContent>
+    <div class="modal-form">
+      @if (modalMode === 'AiOcr') {
+        <div class="ocr-upload-box">
+          <label class="ocr-upload-label">
+            <span>{{ isParsingOcr ? 'AI đang phân tích ảnh hóa đơn...' : 'Chọn ảnh hóa đơn (.jpg, .png) để AI bóc tách vào bảng' }}</span>
+            <input type="file" accept="image/*" (change)="onOcrFileSelected($event)" hidden />
+          </label>
+        </div>
+      }
+
+      <div class="draft-meta-row">
+        <div class="form-field">
+          <label>Ngày hóa đơn</label>
+          <input nz-input type="date" nzSize="large" [(ngModel)]="draftDate" />
+        </div>
+        <div class="form-field" style="flex: 1;">
+          <label>Nhà cung cấp</label>
+          <input nz-input nzSize="large" [(ngModel)]="draftSupplier" placeholder="VD: Nhà cung cấp thực phẩm Seoul Fresh..." />
+        </div>
+      </div>
+
+      <div class="draft-table-wrap">
+        <table class="draft-table">
+          <thead>
+            <tr>
+              <th>Mảng</th>
+              <th>Tên mặt hàng</th>
+              <th style="width: 90px;">SL</th>
+              <th style="width: 100px;">Đơn vị</th>
+              <th style="width: 130px;">Đơn giá</th>
+              <th style="width: 140px;">Thành tiền</th>
+              <th style="width: 60px;"></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of draftRows; track $index) {
+              <tr>
+                <td>
+                  <nz-select [(ngModel)]="row.category" style="width: 115px;">
+                    @for (cat of categories; track cat) {
+                      <nz-option [nzValue]="cat" [nzLabel]="cat"></nz-option>
+                    }
+                  </nz-select>
+                </td>
+                <td>
+                  <input nz-input [(ngModel)]="row.itemName" placeholder="Tên mặt hàng..." />
+                </td>
+                <td>
+                  <input nz-input type="number" min="0" [(ngModel)]="row.quantity" (ngModelChange)="recalcRow(row)" />
+                </td>
+                <td>
+                  <nz-select [(ngModel)]="row.unit" style="width: 90px;">
+                    @for (u of units; track u) {
+                      <nz-option [nzValue]="u" [nzLabel]="u"></nz-option>
+                    }
+                  </nz-select>
+                </td>
+                <td>
+                  <input nz-input type="number" min="0" step="1000" [(ngModel)]="row.unitPrice" (ngModelChange)="recalcRow(row)" />
+                </td>
+                <td class="amount-cell">{{ row.totalAmount | number:'1.0-0' }}đ</td>
+                <td>
+                  <button nz-button nzType="text" nzDanger (click)="removeDraftRow($index)">✕</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="modal-actions">
+        <button nz-button nzType="default" (click)="addDraftRow()">+ Thêm dòng</button>
+        <div class="right-actions">
+          <button nz-button nzType="default" (click)="isModalOpen = false">Hủy</button>
+          <button
+            nz-button
+            nzType="primary"
+            class="btn-crimson"
+            [nzLoading]="isSaving"
+            (click)="saveDraftInvoices()">
+            Lưu hóa đơn
+          </button>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+</nz-modal>
+
+<nz-modal
+  [(nzVisible)]="isCategoryModalOpen"
+  nzTitle="Thêm hạng mục hóa đơn mới"
+  [nzFooter]="null"
+  [nzWidth]="440"
+  [nzCentered]="true"
+  (nzOnCancel)="isCategoryModalOpen = false">
+  <ng-container *nzModalContent>
+    <div class="modal-form">
+      <div class="form-field">
+        <label>Tên hạng mục</label>
+        <input
+          nz-input
+          nzSize="large"
+          [(ngModel)]="newCategoryName"
+          placeholder="VD: Rau, Thịt, Gas, Rượu..." />
+      </div>
+
+      <div class="modal-actions">
+        <span></span>
+        <div class="right-actions">
+          <button nz-button nzType="default" (click)="isCategoryModalOpen = false">Hủy</button>
+          <button
+            nz-button
+            nzType="primary"
+            class="btn-crimson"
+            [nzLoading]="isSavingCategory"
+            (click)="saveCategory()">
+            Thêm hạng mục
+          </button>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+</nz-modal>

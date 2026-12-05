@@ -3,7 +3,7 @@
     <div>
       <h1>Lịch làm việc nhân viên theo tuần</h1>
       <p>
-        Xếp lịch cho bộ phận Phục vụ &amp; Bếp từ Thứ 2 đến Chủ nhật
+        Xếp lịch cho bộ phận Quản lý, Phục vụ &amp; Bếp từ Thứ 2 đến Chủ nhật
         @if (!canEdit()) {
           <span> · Chế độ xem lịch tuần</span>
         }
@@ -11,6 +11,14 @@
     </div>
 
     <div class="banner-actions">
+      @if (canEdit()) {
+        <button
+          nz-button
+          nzType="default"
+          (click)="openPayrollModal()">
+          Bảng lương tháng
+        </button>
+      }
       <button
         nz-button
         nzType="default"
@@ -27,11 +35,11 @@
       </button>
 
       @if (canEdit()) {
+        <button nz-button nzType="default" (click)="openTemplateModal()">
+          Khung giờ ca
+        </button>
         <button nz-button nzType="default" (click)="copyPreviousWeek()">
           Sao chép tuần trước
-        </button>
-        <button nz-button nzType="primary" class="btn-crimson" (click)="openEmployeeModal()">
-          + Thêm nhân viên
         </button>
       }
     </div>
@@ -58,10 +66,16 @@
         nz-input
         nzSize="large"
         [(ngModel)]="searchKeyword"
+        (ngModelChange)="onFilterChange()"
         placeholder="Tìm tên hoặc mã NV..."
         class="search-input" />
-      <nz-select [(ngModel)]="selectedPosition" nzSize="large" class="position-select">
+      <nz-select
+        [(ngModel)]="selectedPosition"
+        (ngModelChange)="onFilterChange()"
+        nzSize="large"
+        class="position-select">
         <nz-option nzValue="ALL" nzLabel="Tất cả bộ phận"></nz-option>
+        <nz-option nzValue="Quản lý" nzLabel="Quản lý"></nz-option>
         <nz-option nzValue="Phục vụ" nzLabel="Phục vụ"></nz-option>
         <nz-option nzValue="Bếp" nzLabel="Bếp"></nz-option>
       </nz-select>
@@ -87,7 +101,7 @@
         </tr>
       </thead>
       <tbody>
-        @for (emp of filteredEmployees; track emp.id) {
+        @for (emp of pagedEmployees; track emp.id) {
           <tr>
             <td class="cell-employee">
               <div class="emp-info">
@@ -99,6 +113,15 @@
                     <span>·</span>
                     <span>{{ emp.positionLabel }}</span>
                   </div>
+                  @if (canEdit()) {
+                    <div class="emp-salary-meta">
+                      @if (emp.isMonthlySalary) {
+                        <span>{{ emp.baseSalary | number:'1.0-0' }}đ/tháng · Nghỉ {{ emp.monthlyPaidOffDays }} ngày</span>
+                      } @else {
+                        <span>{{ emp.hourlyRate | number:'1.0-0' }}đ/giờ</span>
+                      }
+                    </div>
+                  }
                 </div>
               </div>
             </td>
@@ -129,10 +152,33 @@
               </td>
             }
           </tr>
+        } @empty {
+          <tr>
+            <td colspan="8" class="empty-row">
+              Chưa có nhân viên nào phù hợp. Hãy thêm nhân viên ở trang Quản lý nhân viên.
+            </td>
+          </tr>
         }
       </tbody>
     </table>
   </div>
+
+  @if (filteredEmployees.length > 0) {
+    <div class="schedule-pagination">
+      <span class="pagination-summary">
+        Hiển thị {{ pagedEmployees.length }} / {{ filteredEmployees.length }} nhân viên
+      </span>
+      <nz-pagination
+        [nzPageIndex]="pageIndex"
+        [nzTotal]="filteredEmployees.length"
+        [nzPageSize]="pageSize"
+        [nzPageSizeOptions]="pageSizeOptions"
+        nzShowSizeChanger
+        (nzPageIndexChange)="onPageIndexChange($event)"
+        (nzPageSizeChange)="onPageSizeChange($event)">
+      </nz-pagination>
+    </div>
+  }
 </div>
 
 <!-- Modal xếp ca / ngày nghỉ -->
@@ -150,6 +196,13 @@
         <span>({{ modalEmployee.positionLabel }})</span>
         <span>·</span>
         <nz-tag nzColor="volcano">{{ modalDay.dayLabel }}, {{ modalDay.shortDate }}</nz-tag>
+        <span class="live-time-preview">
+          @if (modalIsDayOff) {
+            Nghỉ làm cả ngày
+          } @else {
+            Khung giờ: <strong>{{ modalStartTime }} – {{ modalIsEndOfShift ? 'Kết ca' : modalEndTime }}</strong>
+          }
+        </span>
       </div>
 
       <div class="modal-form">
@@ -180,7 +233,7 @@
         @if (!modalIsDayOff) {
           <div class="time-section-box">
             <div class="form-field">
-              <label>Giờ bắt đầu (chọn nhanh hoặc chỉnh tay)</label>
+              <label>Giờ bắt đầu (chọn nhanh hoặc chọn từ danh sách)</label>
               <div class="time-preset-row">
                 @for (t of startTimePresets; track t) {
                   <button
@@ -191,12 +244,20 @@
                     {{ t }}
                   </button>
                 }
-                <input nz-input type="time" [(ngModel)]="modalStartTime" class="manual-time-input" />
+                <nz-select
+                  [(ngModel)]="modalStartTime"
+                  nzShowSearch
+                  nzSize="default"
+                  style="width: 120px;">
+                  @for (t of timeDropdownOptions; track t) {
+                    <nz-option [nzValue]="t" [nzLabel]="t"></nz-option>
+                  }
+                </nz-select>
               </div>
             </div>
 
             <div class="form-field">
-              <label>Giờ kết thúc (chọn nhanh, Kết ca hoặc chỉnh tay)</label>
+              <label>Giờ kết thúc (chọn nhanh, Kết ca hoặc chọn từ danh sách)</label>
               <div class="time-preset-row">
                 @for (t of endTimePresets; track t) {
                   <button
@@ -214,14 +275,28 @@
                   (click)="setEndOfShiftPreset()">
                   Kết ca
                 </button>
-                <input
-                  nz-input
-                  type="time"
-                  [(ngModel)]="modalEndTime"
-                  (ngModelChange)="modalIsEndOfShift = false"
-                  class="manual-time-input" />
+                <nz-select
+                  [ngModel]="modalIsEndOfShift ? 'END_OF_SHIFT' : modalEndTime"
+                  (ngModelChange)="onEndTimeDropdownChange($event)"
+                  nzShowSearch
+                  nzSize="default"
+                  style="width: 120px;">
+                  @for (t of timeDropdownOptions; track t) {
+                    <nz-option [nzValue]="t" [nzLabel]="t"></nz-option>
+                  }
+                  <nz-option nzValue="END_OF_SHIFT" nzLabel="Kết ca"></nz-option>
+                </nz-select>
               </div>
             </div>
+          </div>
+        }
+
+        @if (!modalIsDayOff && modalEmployee.isMonthlySalary) {
+          <div class="form-field halfday-toggle">
+            <label class="switch-row">
+              <nz-switch [(ngModel)]="modalIsHalfDayOff"></nz-switch>
+              <span>Nghỉ 1 buổi (tính 0.5 ngày nghỉ trong tháng)</span>
+            </label>
           </div>
         }
 
@@ -257,48 +332,258 @@
   </ng-container>
 </nz-modal>
 
-<!-- Modal thêm nhân viên -->
+<!-- Modal cấu hình khung giờ ca -->
 <nz-modal
-  [(nzVisible)]="isEmployeeModalOpen"
-  nzTitle="Thêm nhân viên mới"
+  [(nzVisible)]="isTemplateModalOpen"
+  nzTitle="Cài đặt khung giờ ca mặc định"
   [nzFooter]="null"
-  [nzWidth]="460"
+  [nzWidth]="560"
   [nzCentered]="true"
-  (nzOnCancel)="isEmployeeModalOpen = false">
+  (nzOnCancel)="isTemplateModalOpen = false">
   <ng-container *nzModalContent>
-    <div class="modal-form">
-      <div class="form-field">
-        <label>Mã nhân viên</label>
-        <input nz-input nzSize="large" [(ngModel)]="newEmpCode" placeholder="VD: NV007" />
-      </div>
-
-      <div class="form-field">
-        <label>Họ và tên</label>
-        <input nz-input nzSize="large" [(ngModel)]="newEmpName" placeholder="Nhập họ tên nhân viên..." />
-      </div>
-
-      <div class="form-field">
-        <label>Bộ phận</label>
-        <nz-select [(ngModel)]="newEmpPosition" nzSize="large">
-          <nz-option [nzValue]="2" nzLabel="Phục vụ"></nz-option>
-          <nz-option [nzValue]="3" nzLabel="Bếp"></nz-option>
-        </nz-select>
-      </div>
-
-      <div class="modal-actions">
-        <span></span>
-        <div class="right-actions">
-          <button nz-button nzType="default" (click)="isEmployeeModalOpen = false">Hủy</button>
+    <div class="template-settings-list">
+      @for (tpl of editableTemplates; track tpl.id) {
+        <div class="template-settings-row">
+          <div class="tpl-name">{{ tpl.name }}</div>
+          <div class="tpl-times">
+            <input nz-input type="time" [(ngModel)]="tpl.startTime" class="manual-time-input" />
+            <span>–</span>
+            <input nz-input type="time" [(ngModel)]="tpl.endTime" class="manual-time-input" />
+          </div>
           <button
             nz-button
             nzType="primary"
             class="btn-crimson"
-            [nzLoading]="isSavingEmployee"
-            (click)="saveEmployee()">
-            Thêm nhân viên
+            nzSize="small"
+            [nzLoading]="isSavingTemplates"
+            (click)="saveTemplate(tpl)">
+            Lưu
           </button>
         </div>
+      }
+    </div>
+  </ng-container>
+</nz-modal>
+
+<!-- Modal chi tiết lương từng nhân viên -->
+<nz-modal
+  [(nzVisible)]="isPayrollDetailOpen"
+  nzTitle="Phiếu lương chi tiết theo tháng"
+  [nzFooter]="null"
+  [nzWidth]="820"
+  [nzCentered]="true"
+  (nzOnCancel)="isPayrollDetailOpen = false">
+  <ng-container *nzModalContent>
+    @if (payrollDetail(); as detail) {
+      <div class="payroll-rule-note" style="margin-bottom: 14px;">
+        <strong>{{ detail.fullName }}</strong> ({{ detail.employeeCode }} · {{ detail.positionLabel }})
+        —
+        @if (detail.isMonthlySalary) {
+          Lương tháng: <strong>{{ detail.baseSalary | number:'1.0-0' }}đ</strong> ·
+          Nghỉ: <strong>{{ detail.offDays }} / {{ detail.allowedOffDays }}</strong> ngày ·
+          Khấu trừ: <strong class="payroll-deduct">-{{ detail.deductionAmount | number:'1.0-0' }}đ</strong> ·
+        } @else {
+          Lương giờ: <strong>{{ detail.hourlyRate | number:'1.0-0' }}đ/giờ</strong> ·
+          Tổng giờ làm: <strong>{{ detail.totalWorkedHours }} giờ</strong> ·
+        }
+        Thực lãnh: <strong class="payroll-net">{{ detail.netSalary | number:'1.0-0' }}đ</strong>
+      </div>
+
+      <div class="payroll-table-wrap">
+        <table class="payroll-table">
+          <thead>
+            <tr>
+              <th>Ngày</th>
+              <th>Thứ</th>
+              <th>Ca dự kiến</th>
+              <th>Giờ vào</th>
+              <th>Giờ ra</th>
+              <th>Giờ làm</th>
+              <th>Nghỉ</th>
+              <th>Ghi chú</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (d of detail.days; track d.workDate) {
+              <tr>
+                <td>{{ d.workDate }}</td>
+                <td>{{ d.dayOfWeekLabel }}</td>
+                <td>{{ d.scheduledShift }}</td>
+                <td>{{ d.checkInTime || '—' }}</td>
+                <td>{{ d.checkOutTime || '—' }}</td>
+                <td>{{ d.workedHours > 0 ? d.workedHours + 'h' : '—' }}</td>
+                <td>{{ d.offDayCount > 0 ? d.offDayCount + ' ngày' : '—' }}</td>
+                <td>{{ d.note || '—' }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="8" class="empty-row">Chưa có dữ liệu lịch hoặc chấm công trong tháng {{ detail.month }}/{{ detail.year }}.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </ng-container>
+</nz-modal>
+
+<!-- Modal bảng lương tháng -->
+<nz-modal
+  [(nzVisible)]="isPayrollModalOpen"
+  nzTitle="Bảng tính lương theo tháng"
+  [nzFooter]="null"
+  [nzWidth]="920"
+  [nzCentered]="true"
+  (nzOnCancel)="isPayrollModalOpen = false">
+  <ng-container *nzModalContent>
+    <div class="payroll-toolbar">
+      <div class="payroll-period">
+        <label>Tháng:</label>
+        <nz-select [(ngModel)]="payrollMonth" (ngModelChange)="loadMonthlyPayroll()" style="width: 110px;">
+          @for (m of [1,2,3,4,5,6,7,8,9,10,11,12]; track m) {
+            <nz-option [nzValue]="m" [nzLabel]="'Tháng ' + m"></nz-option>
+          }
+        </nz-select>
+        <label>Năm:</label>
+        <input
+          nz-input
+          type="number"
+          [(ngModel)]="payrollYear"
+          (ngModelChange)="loadMonthlyPayroll()"
+          style="width: 96px;" />
+      </div>
+      <div class="payroll-rule-note">
+        Quản lý: Lương tháng (nghỉ tối đa 4 ngày/tháng, nghỉ thêm trừ lương ngày) · Phục vụ &amp; Bếp: Làm giờ nào tính giờ đó
       </div>
     </div>
+
+    <div class="payroll-table-wrap">
+      <table class="payroll-table">
+        <thead>
+          <tr>
+            <th>Nhân viên</th>
+            <th>Bộ phận</th>
+            <th>Hình thức</th>
+            <th>Mức lương</th>
+            <th>Công / Nghỉ</th>
+            <th>Khấu trừ</th>
+            <th>Thực lãnh</th>
+            <th>Chi tiết</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of payrollItems(); track item.employeeId) {
+            <tr>
+              <td>
+                <strong>{{ item.fullName }}</strong>
+                <div class="payroll-code">{{ item.employeeCode }}</div>
+              </td>
+              <td>{{ item.positionLabel }}</td>
+              <td>
+                <nz-tag [nzColor]="item.isMonthlySalary ? 'volcano' : 'blue'">
+                  {{ item.isMonthlySalary ? 'Lương tháng' : 'Lương giờ' }}
+                </nz-tag>
+              </td>
+              <td>
+                @if (item.isMonthlySalary) {
+                  {{ item.baseSalary | number:'1.0-0' }}đ/tháng
+                } @else {
+                  {{ item.hourlyRate | number:'1.0-0' }}đ/giờ
+                }
+              </td>
+              <td>
+                @if (item.isMonthlySalary) {
+                  <span>Nghỉ {{ item.offDays }} / {{ item.allowedOffDays }} ngày</span>
+                  @if (item.excessOffDays > 0) {
+                    <div class="payroll-excess">Vượt {{ item.excessOffDays }} ngày</div>
+                  }
+                } @else {
+                  <span>{{ item.totalWorkedHours }} giờ</span>
+                }
+              </td>
+              <td>
+                @if (item.deductionAmount > 0) {
+                  <span class="payroll-deduct">-{{ item.deductionAmount | number:'1.0-0' }}đ</span>
+                } @else {
+                  <span>0đ</span>
+                }
+              </td>
+              <td class="payroll-net">{{ item.netSalary | number:'1.0-0' }}đ</td>
+              <td>
+                <button nz-button nzType="default" nzSize="small" (click)="openPayrollDetail(item)">
+                  Chi tiết
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8" class="empty-row">Chưa có dữ liệu nhân viên trong tháng này.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </ng-container>
+</nz-modal>
+
+<!-- Modal chi tiết lương từng nhân viên -->
+<nz-modal
+  [(nzVisible)]="isPayrollDetailOpen"
+  nzTitle="Phiếu lương chi tiết theo tháng"
+  [nzFooter]="null"
+  [nzWidth]="820"
+  [nzCentered]="true"
+  (nzOnCancel)="isPayrollDetailOpen = false">
+  <ng-container *nzModalContent>
+    @if (payrollDetail(); as detail) {
+      <div class="payroll-rule-note" style="margin-bottom: 14px;">
+        <strong>{{ detail.fullName }}</strong> ({{ detail.employeeCode }} · {{ detail.positionLabel }})
+        —
+        @if (detail.isMonthlySalary) {
+          Lương tháng: <strong>{{ detail.baseSalary | number:'1.0-0' }}đ</strong> ·
+          Nghỉ: <strong>{{ detail.offDays }} / {{ detail.allowedOffDays }}</strong> ngày ·
+          Khấu trừ: <strong class="payroll-deduct">-{{ detail.deductionAmount | number:'1.0-0' }}đ</strong> ·
+        } @else {
+          Lương giờ: <strong>{{ detail.hourlyRate | number:'1.0-0' }}đ/giờ</strong> ·
+          Tổng giờ làm: <strong>{{ detail.totalWorkedHours }} giờ</strong> ·
+        }
+        Thực lãnh: <strong class="payroll-net">{{ detail.netSalary | number:'1.0-0' }}đ</strong>
+      </div>
+
+      <div class="payroll-table-wrap">
+        <table class="payroll-table">
+          <thead>
+            <tr>
+              <th>Ngày</th>
+              <th>Thứ</th>
+              <th>Ca dự kiến</th>
+              <th>Giờ vào</th>
+              <th>Giờ ra</th>
+              <th>Giờ làm</th>
+              <th>Nghỉ</th>
+              <th>Ghi chú</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (d of detail.days; track d.workDate) {
+              <tr>
+                <td>{{ d.workDate }}</td>
+                <td>{{ d.dayOfWeekLabel }}</td>
+                <td>{{ d.scheduledShift }}</td>
+                <td>{{ d.checkInTime || '—' }}</td>
+                <td>{{ d.checkOutTime || '—' }}</td>
+                <td>{{ d.workedHours > 0 ? d.workedHours + 'h' : '—' }}</td>
+                <td>{{ d.offDayCount > 0 ? d.offDayCount + ' ngày' : '—' }}</td>
+                <td>{{ d.note || '—' }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="8" class="empty-row">Chưa có dữ liệu lịch hoặc chấm công trong tháng {{ detail.month }}/{{ detail.year }}.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
   </ng-container>
 </nz-modal>

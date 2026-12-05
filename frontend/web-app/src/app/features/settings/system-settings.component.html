@@ -1,0 +1,130 @@
+<div class="settings-page">
+  <div class="settings-banner">
+    <div>
+      <h1>Cài đặt hệ thống</h1>
+      <p>
+        Quản lý thông số vận hành toàn chuỗi, phân quyền tài khoản theo cơ sở và cấu hình khung giờ ca làm việc.
+      </p>
+    </div>
+  </div>
+
+  <nz-tabset class="settings-tabs">
+    <nz-tab nzTitle="Thông số chuỗi &amp; Vận hành">
+      <div class="settings-card">
+        <div class="form-grid">
+          <div class="form-field">
+            <label>Tên thương hiệu chuỗi nhà hàng</label>
+            <input nz-input nzSize="large" [(ngModel)]="config.brandName" />
+          </div>
+          <div class="form-field">
+            <label>Hotline tổng đài</label>
+            <input nz-input nzSize="large" [(ngModel)]="config.hotline" />
+          </div>
+          <div class="form-field">
+            <label>Email liên hệ</label>
+            <input nz-input nzSize="large" [(ngModel)]="config.contactEmail" />
+          </div>
+          <div class="form-field">
+            <label>Giờ mở cửa mặc định</label>
+            <input nz-input type="time" nzSize="large" [(ngModel)]="config.defaultOpenTime" />
+          </div>
+          <div class="form-field">
+            <label>Giờ đóng cửa mặc định</label>
+            <input nz-input type="time" nzSize="large" [(ngModel)]="config.defaultCloseTime" />
+          </div>
+          <div class="form-field">
+            <label>Số ngày nghỉ phép / tháng (Lương tháng)</label>
+            <input nz-input type="number" min="0" nzSize="large" [(ngModel)]="config.monthlyPaidOffDays" />
+          </div>
+          <div class="form-field">
+            <label>Bước làm tròn giờ chấm công (phút)</label>
+            <nz-select [(ngModel)]="config.attendanceRoundingMinutes" nzSize="large">
+              <nz-option [nzValue]="30" nzLabel="30 phút (Giờ chẵn / Giờ rưỡi)"></nz-option>
+              <nz-option [nzValue]="15" nzLabel="15 phút"></nz-option>
+            </nz-select>
+          </div>
+        </div>
+
+        <div class="card-footer">
+          <button nz-button nzType="primary" class="btn-crimson" (click)="saveGeneralConfig()">
+            Lưu cấu hình
+          </button>
+        </div>
+      </div>
+    </nz-tab>
+
+    <nz-tab nzTitle="Tài khoản &amp; Phân quyền cơ sở">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Tài khoản</th>
+              <th>Họ tên</th>
+              <th>Email</th>
+              <th>Vai trò</th>
+              <th style="width: 260px;">Cơ sở được phân quyền</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (u of users(); track u.userId) {
+              <tr>
+                <td><strong>{{ u.userName }}</strong></td>
+                <td>{{ u.name || '—' }}</td>
+                <td>{{ u.email || '—' }}</td>
+                <td>
+                  @for (r of u.roles; track r) {
+                    <nz-tag [nzColor]="r === 'SuperAdmin' ? 'volcano' : 'blue'">
+                      {{ auth.getRoleLabel(r) }}
+                    </nz-tag>
+                  }
+                </td>
+                <td>
+                  @if (u.roles.includes('SuperAdmin')) {
+                    <nz-tag nzColor="gold">Toàn chuỗi (Tất cả cơ sở)</nz-tag>
+                  } @else {
+                    <nz-select
+                      [ngModel]="u.branchId ?? null"
+                      (ngModelChange)="assignUserBranch(u, $event)"
+                      nzPlaceHolder="Chọn cơ sở..."
+                      style="width: 220px;">
+                      <nz-option [nzValue]="null" nzLabel="Chưa phân bổ"></nz-option>
+                      @for (b of branchCtx.branches(); track b.id) {
+                        <nz-option [nzValue]="b.id" [nzLabel]="b.name"></nz-option>
+                      }
+                    </nz-select>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </nz-tab>
+
+    <nz-tab nzTitle="Khung giờ ca làm việc">
+      <div class="settings-card">
+        <div class="template-list">
+          @for (tpl of templates(); track tpl.id) {
+            <div class="template-row">
+              <strong class="tpl-name">{{ tpl.name }}</strong>
+              <div class="tpl-times">
+                <input nz-input type="time" [(ngModel)]="tpl.startTime" style="width: 132px;" />
+                <span>–</span>
+                <input nz-input type="time" [(ngModel)]="tpl.endTime" style="width: 132px;" />
+              </div>
+              <button
+                nz-button
+                nzType="primary"
+                class="btn-crimson"
+                nzSize="small"
+                [nzLoading]="isSavingTemplate"
+                (click)="saveTemplate(tpl)">
+                Lưu khung giờ
+              </button>
+            </div>
+          }
+        </div>
+      </div>
+    </nz-tab>
+  </nz-tabset>
+</div>

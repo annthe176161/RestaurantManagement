@@ -1,0 +1,251 @@
+<div class="staff-page">
+  <div class="staff-banner">
+    <div>
+      <h1>Quản lý nhân viên</h1>
+      <p>
+        Thêm, chỉnh sửa hồ sơ và mức lương nhân viên. Nhân viên được thêm tại đây sẽ tự động hiển thị ở bảng Lịch làm việc.
+      </p>
+    </div>
+
+    <div class="banner-actions">
+      <a routerLink="/workspace/employees" nz-button nzType="default">
+        Xem lịch làm việc
+      </a>
+      <button nz-button nzType="primary" class="btn-crimson" (click)="openCreateModal()">
+        + Thêm nhân viên
+      </button>
+    </div>
+  </div>
+
+  <div class="staff-toolbar">
+    <div class="toolbar-summary">
+      Tổng số: <strong>{{ employees().length }}</strong> nhân viên
+    </div>
+
+    <div class="filter-group">
+      <input
+        nz-input
+        nzSize="large"
+        [(ngModel)]="searchKeyword"
+        (ngModelChange)="onFilterChange()"
+        placeholder="Tìm tên hoặc mã NV..."
+        class="search-input" />
+      <nz-select
+        [(ngModel)]="selectedPosition"
+        (ngModelChange)="onFilterChange()"
+        nzSize="large"
+        class="position-select">
+        <nz-option nzValue="ALL" nzLabel="Tất cả bộ phận"></nz-option>
+        <nz-option nzValue="Quản lý" nzLabel="Quản lý"></nz-option>
+        <nz-option nzValue="Phục vụ" nzLabel="Phục vụ"></nz-option>
+        <nz-option nzValue="Bếp" nzLabel="Bếp"></nz-option>
+      </nz-select>
+    </div>
+  </div>
+
+  <div class="staff-table-wrap">
+    <table class="staff-table">
+      <thead>
+        <tr>
+          <th class="col-code">Mã NV</th>
+          <th>Nhân viên</th>
+          <th>Bộ phận</th>
+          <th>Hình thức lương</th>
+          <th>Mức lương</th>
+          <th class="col-actions">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (emp of pagedEmployees; track emp.id) {
+          <tr>
+            <td class="cell-code">{{ emp.employeeCode }}</td>
+            <td>
+              <div class="emp-info">
+                <nz-avatar [nzSize]="34" [nzText]="emp.fullName.charAt(0)" class="emp-avatar"></nz-avatar>
+                <span class="emp-name">{{ emp.fullName }}</span>
+              </div>
+            </td>
+            <td>
+              <nz-tag [nzColor]="emp.position === 1 ? 'volcano' : emp.position === 2 ? 'blue' : 'gold'">
+                {{ emp.positionLabel }}
+              </nz-tag>
+            </td>
+            <td>
+              @if (emp.isMonthlySalary) {
+                <span>Lương tháng (Nghỉ {{ emp.monthlyPaidOffDays }} ngày/tháng)</span>
+              } @else {
+                <span>Lương theo giờ</span>
+              }
+            </td>
+            <td class="cell-salary">
+              @if (emp.isMonthlySalary) {
+                {{ emp.baseSalary | number:'1.0-0' }}đ / tháng
+              } @else {
+                {{ emp.hourlyRate | number:'1.0-0' }}đ / giờ
+              }
+            </td>
+            <td class="cell-actions">
+              <div class="action-btns">
+                <button
+                  type="button"
+                  class="icon-action-btn"
+                  nz-tooltip
+                  nzTooltipTitle="Chỉnh sửa"
+                  (click)="openEditModal(emp)">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="icon-action-btn danger"
+                  nz-tooltip
+                  nzTooltipTitle="Xóa"
+                  nz-popconfirm
+                  nzPopconfirmTitle="Xóa nhân viên này khỏi danh sách?"
+                  nzOkText="Xóa"
+                  nzCancelText="Hủy"
+                  (nzOnConfirm)="deleteEmployee(emp)">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="3 6 5 6 21 6" />
+                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                    <path d="M10 11v6" />
+                    <path d="M14 11v6" />
+                    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                  </svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6" class="empty-row">
+              Chưa có nhân viên nào. Hãy bấm "+ Thêm nhân viên" để tạo mới.
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (filteredEmployees.length > 0) {
+    <div class="staff-pagination">
+      <span class="pagination-summary">
+        Hiển thị {{ pagedEmployees.length }} / {{ filteredEmployees.length }} nhân viên
+      </span>
+      <nz-pagination
+        [nzPageIndex]="pageIndex"
+        [nzTotal]="filteredEmployees.length"
+        [nzPageSize]="pageSize"
+        [nzPageSizeOptions]="pageSizeOptions"
+        nzShowSizeChanger
+        (nzPageIndexChange)="onPageIndexChange($event)"
+        (nzPageSizeChange)="onPageSizeChange($event)">
+      </nz-pagination>
+    </div>
+  }
+</div>
+
+<nz-modal
+  [(nzVisible)]="isModalOpen"
+  [nzTitle]="editingEmployeeId ? 'Cập nhật nhân viên' : 'Thêm nhân viên mới'"
+  [nzFooter]="null"
+  [nzWidth]="480"
+  [nzCentered]="true"
+  (nzOnCancel)="isModalOpen = false">
+  <ng-container *nzModalContent>
+    <div class="modal-form">
+      @if (editingEmployeeId) {
+        <div class="form-field">
+          <label>Mã nhân viên</label>
+          <input nz-input nzSize="large" [(ngModel)]="formCode" [disabled]="true" />
+        </div>
+      }
+
+      <div class="form-field">
+        <label>Họ và tên</label>
+        <input
+          nz-input
+          nzSize="large"
+          [(ngModel)]="formName"
+          placeholder="Nhập họ tên nhân viên..." />
+      </div>
+
+      @if (branchCtx.isSuperAdmin()) {
+        <div class="form-field">
+          <label>Cơ sở làm việc</label>
+          <nz-select [(ngModel)]="formBranchId" nzSize="large" nzPlaceHolder="Chọn cơ sở...">
+            @for (b of branchCtx.branches(); track b.id) {
+              <nz-option [nzValue]="b.id" [nzLabel]="b.name"></nz-option>
+            }
+          </nz-select>
+        </div>
+      }
+
+      <div class="form-field">
+        <label>Bộ phận</label>
+        <nz-select [(ngModel)]="formPosition" (ngModelChange)="onPositionChange($event)" nzSize="large">
+          <nz-option [nzValue]="1" nzLabel="Quản lý"></nz-option>
+          <nz-option [nzValue]="2" nzLabel="Phục vụ"></nz-option>
+          <nz-option [nzValue]="3" nzLabel="Bếp"></nz-option>
+        </nz-select>
+      </div>
+
+      <div class="form-field">
+        <label>Hình thức lương</label>
+        <nz-select [(ngModel)]="formIsMonthlySalary" nzSize="large">
+          <nz-option [nzValue]="true" nzLabel="Lương tháng (nghỉ tối đa 4 ngày/tháng)"></nz-option>
+          <nz-option [nzValue]="false" nzLabel="Lương theo giờ (làm giờ nào tính giờ đó)"></nz-option>
+        </nz-select>
+      </div>
+
+      @if (formIsMonthlySalary) {
+        <div class="form-field">
+          <label>Mức lương tháng (VNĐ)</label>
+          <input
+            nz-input
+            nzSize="large"
+            type="number"
+            min="0"
+            step="100000"
+            [(ngModel)]="formBaseSalary"
+            placeholder="VD: 15000000" />
+          <small class="field-hint">
+            Được nghỉ 4 ngày/tháng. Nghỉ thêm ngày hoặc buổi sẽ trừ lương tương ứng.
+          </small>
+        </div>
+      } @else {
+        <div class="form-field">
+          <label>Lương theo giờ (VNĐ / giờ)</label>
+          <input
+            nz-input
+            nzSize="large"
+            type="number"
+            min="0"
+            step="1000"
+            [(ngModel)]="formHourlyRate"
+            placeholder="VD: 30000" />
+          <small class="field-hint">
+            Tính theo số giờ làm thực tế (làm giờ nào tính giờ đó).
+          </small>
+        </div>
+      }
+
+      <div class="modal-actions">
+        <span></span>
+        <div class="right-actions">
+          <button nz-button nzType="default" (click)="isModalOpen = false">Hủy</button>
+          <button
+            nz-button
+            nzType="primary"
+            class="btn-crimson"
+            [nzLoading]="isSaving"
+            (click)="saveEmployee()">
+            {{ editingEmployeeId ? 'Lưu thay đổi' : 'Thêm nhân viên' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+</nz-modal>

@@ -1,7 +1,6 @@
-import { Component, ElementRef, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzModalModule } from 'ng-zorro-antd/modal';
@@ -10,50 +9,20 @@ import { NzTagModule } from 'ng-zorro-antd/tag';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSwitchModule } from 'ng-zorro-antd/switch';
 import { NzAvatarModule } from 'ng-zorro-antd/avatar';
+import { NzPaginationModule } from 'ng-zorro-antd/pagination';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { AuthService } from '../../core/auth/auth.service';
-import { environment } from '../../../environments/environment';
-
-export interface EmployeeItem {
-  id: string;
-  employeeCode: string;
-  fullName: string;
-  position: number;
-  positionLabel: string;
-  isActive: boolean;
-}
-
-export interface ShiftTemplateItem {
-  id: string;
-  name: string;
-  startTime: string;
-  endTime: string;
-  isDayOff: boolean;
-}
-
-export interface WeeklyScheduleItem {
-  id: string;
-  employeeId: string;
-  employeeName: string;
-  employeeCode: string;
-  positionLabel: string;
-  shiftTemplateId: string;
-  shiftName: string;
-  workDate: string;
-  startTime: string;
-  endTime: string;
-  isDayOff: boolean;
-  status: number;
-  note?: string;
-}
-
-export interface WeekDayColumn {
-  dateStr: string;
-  dayLabel: string;
-  shortDate: string;
-  isToday: boolean;
-}
+import { BranchContextService } from '../../core/branch/branch-context.service';
+import {
+  EmployeeItem,
+  MonthlyPayrollDetail,
+  MonthlyPayrollItem,
+  ShiftTemplateItem,
+  WeekDayColumn,
+  WeeklyScheduleItem
+} from '../../core/models/employee.model';
+import { EmployeeApiService } from '../../core/services/employee-api.service';
 
 @Component({
   selector: 'app-weekly-schedule',
@@ -67,7 +36,8 @@ export interface WeekDayColumn {
     NzSelectModule,
     NzTagModule,
     NzSwitchModule,
-    NzAvatarModule
+    NzAvatarModule,
+    NzPaginationModule
   ],
   templateUrl: './weekly-schedule.component.html',
   styleUrl: './weekly-schedule.component.scss'
@@ -75,9 +45,17 @@ export interface WeekDayColumn {
 export class WeeklyScheduleComponent implements OnInit {
   @ViewChild('scheduleExportArea') scheduleExportArea?: ElementRef<HTMLElement>;
 
-  private readonly http = inject(HttpClient);
+  private readonly employeeApi = inject(EmployeeApiService);
   private readonly message = inject(NzMessageService);
   readonly auth = inject(AuthService);
+  readonly branchCtx = inject(BranchContextService);
+
+  constructor() {
+    effect(() => {
+      this.branchCtx.effectiveBranchId();
+      this.loadEmployeesAndSchedules();
+    });
+  }
 
   readonly employees = signal<EmployeeItem[]>([]);
   readonly shiftTemplates = signal<ShiftTemplateItem[]>([]);
@@ -86,9 +64,13 @@ export class WeeklyScheduleComponent implements OnInit {
 
   readonly startTimePresets = ['09:30', '10:00', '10:30', '16:30', '17:00', '17:30'];
   readonly endTimePresets = ['14:30', '15:00', '20:00', '21:00', '22:00', '22:30'];
+  readonly timeDropdownOptions: string[] = this.buildTimeOptions();
 
   searchKeyword = '';
   selectedPosition = 'ALL';
+  pageIndex = 1;
+  pageSize = 10;
+  readonly pageSizeOptions = [5, 10, 20, 50];
   isLoading = false;
   isExporting = false;
 
@@ -103,14 +85,25 @@ export class WeeklyScheduleComponent implements OnInit {
   modalEndTime = '15:00';
   modalIsEndOfShift = false;
   modalIsDayOff = false;
+  modalIsHalfDayOff = false;
   modalNote = '';
 
-  // Add employee modal state
-  isEmployeeModalOpen = false;
-  isSavingEmployee = false;
-  newEmpCode = '';
-  newEmpName = '';
-  newEmpPosition = 2;
+  // Monthly payroll modal state
+  isPayrollModalOpen = false;
+  isLoadingPayroll = false;
+  payrollYear = new Date().getFullYear();
+  payrollMonth = new Date().getMonth() + 1;
+  readonly payrollItems = signal<MonthlyPayrollItem[]>([]);
+
+  // Employee monthly payroll detail modal state
+  isPayrollDetailOpen = false;
+  isLoadingPayrollDetail = false;
+  readonly payrollDetail = signal<MonthlyPayrollDetail | null>(null);
+
+  // Shift template settings modal state
+  isTemplateModalOpen = false;
+  isSavingTemplates = false;
+  editableTemplates: ShiftTemplateItem[] = [];
 
   readonly canEdit = computed(() =>
     this.auth.hasRole('SuperAdmin') || this.auth.hasRole('BranchManager')
@@ -163,20 +156,43 @@ export class WeeklyScheduleComponent implements OnInit {
     });
   }
 
-  loadInitialData(): void {
-    this.http
-      .get<EmployeeItem[]>(`${environment.apiUrl}/api/schedules/employees`)
-      .subscribe({
-        next: (list) => this.employees.set(list),
-        error: () => this.message.error('Không tải được danh sách nhân viên.')
-      });
+  get pagedEmployees(): EmployeeItem[] {
+    const filtered = this.filteredEmployees;
+    const totalPages = Math.max(1, Math.ceil(filtered.length / this.pageSize));
+    const safePage = Math.min(this.pageIndex, totalPages);
+    const start = (safePage - 1) * this.pageSize;
+    return filtered.slice(start, start + this.pageSize);
+  }
 
-    this.http
-      .get<ShiftTemplateItem[]>(`${environment.apiUrl}/api/schedules/shift-templates`)
-      .subscribe({
-        next: (list) => this.shiftTemplates.set(list),
-        error: () => this.message.error('Không tải được danh sách ca làm.')
-      });
+  onFilterChange(): void {
+    this.pageIndex = 1;
+  }
+
+  onPageIndexChange(page: number): void {
+    this.pageIndex = page;
+  }
+
+  onPageSizeChange(size: number): void {
+    this.pageSize = size;
+    this.pageIndex = 1;
+  }
+
+  loadInitialData(): void {
+    this.employeeApi.getShiftTemplates().subscribe({
+      next: (list) => this.shiftTemplates.set(list),
+      error: () => this.message.error('Không tải được danh sách ca làm.')
+    });
+
+    this.loadEmployeesAndSchedules();
+  }
+
+  loadEmployeesAndSchedules(): void {
+    const branchId = this.branchCtx.effectiveBranchId();
+
+    this.employeeApi.getEmployees(branchId).subscribe({
+      next: (list) => this.employees.set(list),
+      error: () => this.message.error('Không tải được danh sách nhân viên.')
+    });
 
     this.loadWeeklySchedules();
   }
@@ -184,20 +200,17 @@ export class WeeklyScheduleComponent implements OnInit {
   loadWeeklySchedules(): void {
     this.isLoading = true;
     const weekStartStr = this.toIsoDate(this.weekStart());
-    this.http
-      .get<WeeklyScheduleItem[]>(
-        `${environment.apiUrl}/api/schedules/weekly?weekStart=${weekStartStr}`
-      )
-      .subscribe({
-        next: (list) => {
-          this.schedules.set(list);
-          this.isLoading = false;
-        },
-        error: () => {
-          this.isLoading = false;
-          this.message.error('Không tải được lịch làm việc tuần.');
-        }
-      });
+    const branchId = this.branchCtx.effectiveBranchId();
+    this.employeeApi.getWeeklySchedules(weekStartStr, branchId).subscribe({
+      next: (list) => {
+        this.schedules.set(list);
+        this.isLoading = false;
+      },
+      error: () => {
+        this.isLoading = false;
+        this.message.error('Không tải được lịch làm việc tuần.');
+      }
+    });
   }
 
   changeWeek(offsetDays: number): void {
@@ -234,11 +247,13 @@ export class WeeklyScheduleComponent implements OnInit {
       this.modalStartTime = existing.startTime || '10:00';
       this.modalEndTime = existing.endTime || '15:00';
       this.modalIsEndOfShift = existing.note === 'Kết ca' || existing.endTime === '23:00';
-      this.modalNote = existing.note === 'Kết ca' ? '' : (existing.note ?? '');
+      this.modalIsHalfDayOff = existing.note === 'Nghỉ 1 buổi';
+      this.modalNote = existing.note === 'Kết ca' || existing.note === 'Nghỉ 1 buổi' ? '' : (existing.note ?? '');
     } else {
       const firstWorkShift = this.workShiftTemplates()[0];
       this.modalIsDayOff = false;
       this.modalIsEndOfShift = false;
+      this.modalIsHalfDayOff = false;
       this.modalShiftTemplateId = firstWorkShift?.id ?? '';
       this.modalStartTime = firstWorkShift?.startTime ?? '10:00';
       this.modalEndTime = firstWorkShift?.endTime ?? '15:00';
@@ -259,6 +274,7 @@ export class WeeklyScheduleComponent implements OnInit {
   selectDayOffPreset(): void {
     this.modalIsDayOff = true;
     this.modalIsEndOfShift = false;
+    this.modalIsHalfDayOff = false;
   }
 
   setStartTimePreset(time: string): void {
@@ -275,6 +291,24 @@ export class WeeklyScheduleComponent implements OnInit {
     this.modalEndTime = '23:00';
   }
 
+  onEndTimeDropdownChange(value: string): void {
+    if (value === 'END_OF_SHIFT') {
+      this.setEndOfShiftPreset();
+      return;
+    }
+    this.setEndTimePreset(value);
+  }
+
+  private buildTimeOptions(): string[] {
+    const options: string[] = [];
+    for (let h = 6; h <= 23; h++) {
+      for (const m of [0, 30]) {
+        options.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+      }
+    }
+    return options;
+  }
+
   formatDisplayEndTime(item: WeeklyScheduleItem): string {
     if (item.note === 'Kết ca' || item.endTime === '23:00') {
       return 'Kết ca';
@@ -287,15 +321,29 @@ export class WeeklyScheduleComponent implements OnInit {
       return;
     }
 
+    if (!this.modalIsDayOff) {
+      const effectiveEnd = this.modalIsEndOfShift ? '23:00' : this.modalEndTime;
+      if (this.modalStartTime < '06:00' || effectiveEnd > '23:30') {
+        this.message.warning('Khung giờ làm việc phải nằm trong khoảng 06:00 – 23:30.');
+        return;
+      }
+      if (effectiveEnd <= this.modalStartTime) {
+        this.message.warning('Giờ kết thúc phải lớn hơn giờ bắt đầu.');
+        return;
+      }
+    }
+
     const noteToSave = this.modalIsDayOff
       ? this.modalNote.trim() || null
-      : this.modalIsEndOfShift
-        ? 'Kết ca'
-        : this.modalNote.trim() || null;
+      : this.modalIsHalfDayOff
+        ? 'Nghỉ 1 buổi'
+        : this.modalIsEndOfShift
+          ? 'Kết ca'
+          : this.modalNote.trim() || null;
 
     this.isSavingShift = true;
-    this.http
-      .post<WeeklyScheduleItem>(`${environment.apiUrl}/api/schedules/upsert`, {
+    this.employeeApi
+      .upsertWeeklySchedule({
         employeeId: this.modalEmployee.id,
         shiftTemplateId: this.modalIsDayOff ? null : this.modalShiftTemplateId || null,
         workDate: this.modalDay.dateStr,
@@ -335,7 +383,7 @@ export class WeeklyScheduleComponent implements OnInit {
 
     const idToDelete = this.editingScheduleId;
     this.isSavingShift = true;
-    this.http.delete(`${environment.apiUrl}/api/schedules/${idToDelete}`).subscribe({
+    this.employeeApi.deleteWeeklySchedule(idToDelete).subscribe({
       next: () => {
         this.isSavingShift = false;
         this.isShiftModalOpen = false;
@@ -350,11 +398,11 @@ export class WeeklyScheduleComponent implements OnInit {
   }
 
   copyPreviousWeek(): void {
-    this.http
-      .post<{ copiedCount: number }>(
-        `${environment.apiUrl}/api/schedules/copy-previous-week`,
-        { targetWeekStart: this.toIsoDate(this.weekStart()) }
-      )
+    this.employeeApi
+      .copyPreviousWeek({
+        targetWeekStart: this.toIsoDate(this.weekStart()),
+        branchId: this.branchCtx.effectiveBranchId()
+      })
       .subscribe({
         next: (res) => {
           this.message.success(`Đã sao chép ${res.copiedCount} ca làm từ tuần trước!`);
@@ -421,37 +469,70 @@ export class WeeklyScheduleComponent implements OnInit {
     }
   }
 
-  openEmployeeModal(): void {
-    this.newEmpCode = '';
-    this.newEmpName = '';
-    this.newEmpPosition = 2;
-    this.isEmployeeModalOpen = true;
+  openPayrollModal(): void {
+    const refDate = this.weekStart();
+    this.payrollYear = refDate.getFullYear();
+    this.payrollMonth = refDate.getMonth() + 1;
+    this.isPayrollModalOpen = true;
+    this.loadMonthlyPayroll();
   }
 
-  saveEmployee(): void {
-    if (!this.newEmpCode.trim() || !this.newEmpName.trim()) {
-      this.message.warning('Vui lòng nhập mã nhân viên và họ tên.');
-      return;
-    }
+  openTemplateModal(): void {
+    this.editableTemplates = this.workShiftTemplates().map((t) => ({ ...t }));
+    this.isTemplateModalOpen = true;
+  }
 
-    this.isSavingEmployee = true;
-    this.http
-      .post<EmployeeItem>(`${environment.apiUrl}/api/schedules/employees`, {
-        employeeCode: this.newEmpCode.trim(),
-        fullName: this.newEmpName.trim(),
-        position: this.newEmpPosition,
-        contractType: 1
+  saveTemplate(tpl: ShiftTemplateItem): void {
+    this.isSavingTemplates = true;
+    this.employeeApi
+      .updateShiftTemplate(tpl.id, {
+        name: tpl.name,
+        startTime: tpl.startTime,
+        endTime: tpl.endTime
       })
       .subscribe({
-        next: (emp) => {
-          this.isSavingEmployee = false;
-          this.isEmployeeModalOpen = false;
-          this.employees.update((list) => [...list, emp]);
-          this.message.success(`Đã thêm nhân viên ${emp.fullName}!`);
+        next: (updated) => {
+          this.isSavingTemplates = false;
+          this.shiftTemplates.update((list) =>
+            list.map((item) => (item.id === updated.id ? updated : item))
+          );
+          this.message.success(`Đã cập nhật khung giờ ${updated.name}!`);
         },
         error: (err) => {
-          this.isSavingEmployee = false;
-          this.message.error(err?.error?.message ?? 'Không thể thêm nhân viên.');
+          this.isSavingTemplates = false;
+          this.message.error(err?.error?.message ?? 'Không thể cập nhật khung giờ ca.');
+        }
+      });
+  }
+
+  loadMonthlyPayroll(): void {
+    this.isLoadingPayroll = true;
+    this.employeeApi.getMonthlyPayroll(this.payrollYear, this.payrollMonth).subscribe({
+      next: (list) => {
+        this.payrollItems.set(list);
+        this.isLoadingPayroll = false;
+      },
+      error: () => {
+        this.isLoadingPayroll = false;
+        this.message.error('Không tải được bảng lương tháng.');
+      }
+    });
+  }
+
+  openPayrollDetail(item: MonthlyPayrollItem): void {
+    this.isPayrollDetailOpen = true;
+    this.isLoadingPayrollDetail = true;
+    this.payrollDetail.set(null);
+    this.employeeApi
+      .getMonthlyPayrollDetail(item.employeeId, this.payrollYear, this.payrollMonth)
+      .subscribe({
+        next: (detail) => {
+          this.payrollDetail.set(detail);
+          this.isLoadingPayrollDetail = false;
+        },
+        error: () => {
+          this.isLoadingPayrollDetail = false;
+          this.message.error('Không tải được chi tiết lương nhân viên.');
         }
       });
   }

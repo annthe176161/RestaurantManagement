@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using RestaurantManagement.IdentityService.Auth;
 using Volo.Abp.AspNetCore.Mvc;
+using Volo.Abp.Data;
+using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Identity;
 using IdentityUser = Volo.Abp.Identity.IdentityUser;
 
@@ -21,13 +23,16 @@ public class AuthController : AbpControllerBase
 
     private readonly IdentityUserManager _userManager;
     private readonly IUserStore<IdentityUser> _userStore;
+    private readonly IRepository<IdentityUser, Guid> _userRepository;
 
     public AuthController(
         IdentityUserManager userManager,
-        IUserStore<IdentityUser> userStore)
+        IUserStore<IdentityUser> userStore,
+        IRepository<IdentityUser, Guid> userRepository)
     {
         _userManager = userManager;
         _userStore = userStore;
+        _userRepository = userRepository;
     }
 
     [HttpPost("login")]
@@ -47,7 +52,8 @@ public class AuthController : AbpControllerBase
         }
 
         var roles = await _userManager.GetRolesAsync(user);
-        var token = GenerateJwtToken(user, roles);
+        var branchId = GetUserBranchId(user);
+        var token = GenerateJwtToken(user, roles, branchId);
 
         return Ok(new LoginResponseDto
         {
@@ -57,6 +63,7 @@ public class AuthController : AbpControllerBase
             Email = user.Email,
             Name = user.Name,
             PhoneNumber = user.PhoneNumber,
+            BranchId = branchId,
             Roles = roles.ToArray()
         });
     }
@@ -196,6 +203,40 @@ public class AuthController : AbpControllerBase
         }
     }
 
+    private static Guid? GetUserBranchId(IdentityUser user)
+    {
+        var raw = user.GetProperty<string>("BranchId");
+        return Guid.TryParse(raw, out var id) ? id : null;
+    }
+
+    [HttpGet("users")]
+    public async Task<ActionResult<List<UserProfileDto>>> GetUsersAsync()
+    {
+        var users = await _userRepository.GetListAsync();
+        var result = new List<UserProfileDto>();
+        foreach (var u in users.OrderBy(x => x.UserName))
+        {
+            var roles = await _userManager.GetRolesAsync(u);
+            result.Add(MapToProfileDto(u, roles));
+        }
+        return Ok(result);
+    }
+
+    [HttpPut("users/{id:guid}/branch")]
+    public async Task<ActionResult<UserProfileDto>> AssignUserBranchAsync(Guid id, [FromBody] AssignUserBranchDto input)
+    {
+        var user = await _userManager.FindByIdAsync(id.ToString());
+        if (user == null)
+        {
+            return NotFound(new { message = "Không tìm thấy tài khoản." });
+        }
+
+        user.SetProperty("BranchId", input.BranchId?.ToString() ?? string.Empty);
+        await _userManager.UpdateAsync(user);
+        var roles = await _userManager.GetRolesAsync(user);
+        return Ok(MapToProfileDto(user, roles));
+    }
+
     private static UserProfileDto MapToProfileDto(IdentityUser user, IList<string> roles) => new()
     {
         UserId = user.Id,
@@ -203,17 +244,19 @@ public class AuthController : AbpControllerBase
         Email = user.Email,
         Name = user.Name,
         PhoneNumber = user.PhoneNumber,
+        BranchId = GetUserBranchId(user),
         Roles = roles.ToArray()
     };
 
-    private static string GenerateJwtToken(IdentityUser user, IList<string> roles)
+    private static string GenerateJwtToken(IdentityUser user, IList<string> roles, Guid? branchId)
     {
         var claims = new List<Claim>
         {
             new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
             new(JwtRegisteredClaimNames.UniqueName, user.UserName),
             new(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
-            new("name", user.Name ?? user.UserName)
+            new("name", user.Name ?? user.UserName),
+            new("branchId", branchId?.ToString() ?? string.Empty)
         };
 
         foreach (var role in roles)

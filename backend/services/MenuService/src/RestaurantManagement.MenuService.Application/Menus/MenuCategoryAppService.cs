@@ -1,18 +1,12 @@
-using AutoMapper;
 using RestaurantManagement.MenuService.Entities;
 using Volo.Abp.Application.Services;
 using Volo.Abp.Domain.Repositories;
 
 namespace RestaurantManagement.MenuService.Menus;
 
-public class MenuAutoMapperProfile : Profile
-{
-    public MenuAutoMapperProfile()
-    {
-        CreateMap<MenuCategory, MenuCategoryDto>();
-    }
-}
-
+/// <summary>
+/// Dịch vụ xử lý danh mục thực đơn.
+/// </summary>
 public class MenuCategoryAppService : ApplicationService, IMenuCategoryAppService
 {
     private readonly IRepository<MenuCategory, Guid> _categoryRepository;

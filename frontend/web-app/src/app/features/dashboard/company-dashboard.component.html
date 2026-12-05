@@ -1,0 +1,122 @@
+<div class="dashboard-page">
+  <div class="dashboard-banner">
+    <div>
+      <h1>Thống kê &amp; Báo cáo toàn công ty</h1>
+      <p>
+        Tổng hợp số liệu nhân sự, quỹ lương và chi phí hóa đơn nhập hàng trên toàn bộ các cơ sở theo tháng.
+      </p>
+    </div>
+
+    <div class="banner-actions">
+      <nz-select [(ngModel)]="selectedMonth" (ngModelChange)="loadReportData()" style="width: 112px;">
+        @for (m of [1,2,3,4,5,6,7,8,9,10,11,12]; track m) {
+          <nz-option [nzValue]="m" [nzLabel]="'Tháng ' + m"></nz-option>
+        }
+      </nz-select>
+      <nz-select [(ngModel)]="selectedYear" (ngModelChange)="loadReportData()" style="width: 112px;">
+        @for (y of [2025, 2026, 2027, 2028]; track y) {
+          <nz-option [nzValue]="y" [nzLabel]="'Năm ' + y"></nz-option>
+        }
+      </nz-select>
+      <button nz-button nzType="primary" class="btn-crimson" (click)="exportExcelCsv()">
+        Xuất báo cáo Excel
+      </button>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <span class="kpi-label">Số cơ sở hoạt động</span>
+      <strong class="kpi-value">{{ branches().length }} cơ sở</strong>
+      <span class="kpi-sub">Tổng quy mô: {{ totalTables() }} bàn</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Tổng nhân sự toàn chuỗi</span>
+      <strong class="kpi-value">{{ employees().length }} nhân sự</strong>
+      <span class="kpi-sub">Đang làm việc trong hệ thống</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Tổng quỹ lương T{{ selectedMonth }}/{{ selectedYear }}</span>
+      <strong class="kpi-value crimson">{{ totalPayrollCost() | number:'1.0-0' }}đ</strong>
+      <span class="kpi-sub">Đã tính công, phụ cấp &amp; khấu trừ</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Tổng chi phí nhập hàng T{{ selectedMonth }}/{{ selectedYear }}</span>
+      <strong class="kpi-value crimson">{{ totalInvoiceCost() | number:'1.0-0' }}đ</strong>
+      <span class="kpi-sub">Tổng vận hành: {{ totalCompanyOperatingCost() | number:'1.0-0' }}đ</span>
+    </div>
+  </div>
+
+  <div class="reports-grid">
+    <div class="report-panel">
+      <div class="panel-header">
+        <h2>Thống kê nhân sự &amp; quỹ lương theo cơ sở</h2>
+        <nz-tag nzColor="volcano">{{ branchReports().length }} cơ sở</nz-tag>
+      </div>
+      <div class="panel-table-wrap">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>Cơ sở</th>
+              <th>Nhân sự</th>
+              <th>Quản lý</th>
+              <th>Giờ công</th>
+              <th>Quỹ lương tháng</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of branchReports(); track r.branchId) {
+              <tr>
+                <td>
+                  <strong>{{ r.branchName }}</strong>
+                  <div class="sub-code">{{ r.branchCode }} · {{ r.totalTables }} bàn</div>
+                </td>
+                <td>{{ r.staffCount }} người</td>
+                <td>{{ r.managerCount }} người</td>
+                <td>{{ r.totalWorkedHours }} giờ</td>
+                <td class="money-cell">{{ r.totalPayroll | number:'1.0-0' }}đ</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty-row">Chưa có cơ sở nào trong hệ thống.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="report-panel">
+      <div class="panel-header">
+        <h2>Chi phí hóa đơn theo hạng mục (T{{ selectedMonth }}/{{ selectedYear }})</h2>
+        <nz-tag nzColor="blue">{{ invoiceSummary().categoryTotals.length }} hạng mục</nz-tag>
+      </div>
+      <div class="panel-table-wrap">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>Hạng mục</th>
+              <th>Số hóa đơn</th>
+              <th>Tỷ trọng</th>
+              <th>Tổng chi phí</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of invoiceSummary().categoryTotals; track c.category) {
+              <tr>
+                <td><strong>{{ c.category }}</strong></td>
+                <td>{{ c.count }}</td>
+                <td>{{ getCategoryPercent(c.totalAmount) }}%</td>
+                <td class="money-cell">{{ c.totalAmount | number:'1.0-0' }}đ</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4" class="empty-row">Chưa có dữ liệu hạng mục hóa đơn.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>

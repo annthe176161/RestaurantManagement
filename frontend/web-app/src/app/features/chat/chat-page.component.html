@@ -1,0 +1,106 @@
+<div class="chat-page">
+  <div class="chat-banner">
+    <div>
+      <h1>Chat &amp; Thông báo Realtime</h1>
+      <p>
+        Trao đổi công việc và gửi thông báo tức thời cho toàn nhà hàng hoặc riêng từng cơ sở.
+      </p>
+    </div>
+
+    <div class="connection-status">
+      <nz-tag [nzColor]="isConnected() ? 'success' : 'warning'">
+        {{ isConnected() ? 'Kết nối Realtime' : 'Đang kết nối...' }}
+      </nz-tag>
+    </div>
+  </div>
+
+  <div class="chat-shell">
+    <aside class="chat-sidebar">
+      <div class="sidebar-title">Nhóm chat nội bộ</div>
+      <div class="room-list">
+        @for (room of rooms(); track room.roomKey) {
+          <button
+            type="button"
+            class="room-item"
+            [class.active]="activeRoom().roomKey === room.roomKey"
+            (click)="selectRoom(room)">
+            <div class="room-badge">
+              {{ room.roomType === 'AllRestaurant' ? 'TOÀN CHUỖI' : 'CƠ SỞ' }}
+            </div>
+            <div class="room-title">{{ room.title }}</div>
+            <div class="room-sub">{{ room.subtitle }}</div>
+          </button>
+        }
+      </div>
+    </aside>
+
+    <section class="chat-main">
+      <header class="chat-main-header">
+        <div>
+          <h2>{{ activeRoom().title }}</h2>
+          <span>{{ activeRoom().subtitle }}</span>
+        </div>
+        <nz-tag nzColor="volcano">
+          {{ activeRoom().roomType === 'AllRestaurant' ? 'Toàn nhà hàng' : 'Theo cơ sở' }}
+        </nz-tag>
+      </header>
+
+      <div class="messages-scroll">
+        @for (msg of messages(); track msg.id) {
+          <div
+            class="message-row"
+            [class.own]="isOwnMessage(msg)"
+            [class.announcement]="msg.isAnnouncement">
+            @if (!isOwnMessage(msg)) {
+              <nz-avatar [nzSize]="34" [nzText]="msg.senderName.charAt(0)" class="msg-avatar"></nz-avatar>
+            }
+
+            <div class="message-bubble">
+              <div class="msg-header">
+                <strong>{{ msg.senderName }}</strong>
+                <span class="msg-role">{{ msg.senderRole }}</span>
+                @if (msg.isAnnouncement) {
+                  <nz-tag nzColor="red">Thông báo</nz-tag>
+                }
+              </div>
+              <div class="msg-content">{{ msg.content }}</div>
+              <div class="msg-time">{{ msg.createdAt }}</div>
+            </div>
+          </div>
+        } @empty {
+          <div class="empty-chat">
+            Chưa có tin nhắn nào trong nhóm <strong>{{ activeRoom().title }}</strong>. Hãy bắt đầu cuộc trò chuyện!
+          </div>
+        }
+        <div #messagesEnd></div>
+      </div>
+
+      <footer class="chat-composer">
+        @if (canSendAnnouncement()) {
+          <label class="announce-toggle">
+            <nz-switch [(ngModel)]="isAnnouncement" nzSize="small"></nz-switch>
+            <span>Đánh dấu Thông báo</span>
+          </label>
+        }
+
+        <div class="composer-row">
+          <input
+            nz-input
+            nzSize="large"
+            [(ngModel)]="draftContent"
+            (keyup.enter)="sendMessage()"
+            placeholder="Nhập tin nhắn hoặc thông báo..." />
+          <button
+            nz-button
+            nzType="primary"
+            nzSize="large"
+            class="btn-crimson"
+            [nzLoading]="isSending"
+            (click)="sendMessage()">
+            Gửi
+          </button>
+        </div>
+      </footer>
+    </section>
+  </div>
+</div>

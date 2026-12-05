@@ -5,6 +5,16 @@ import { HomeComponent } from './features/home/home.component';
 import { NewsfeedPageComponent } from './features/newsfeed/newsfeed-page.component';
 import { WorkspaceModulePageComponent } from './features/workspace/workspace-module-page.component';
 import { WeeklyScheduleComponent } from './features/employees/weekly-schedule.component';
+import { StaffManagementComponent } from './features/employees/staff-management.component';
+import { AttendanceComponent } from './features/employees/attendance.component';
+import { PayrollPageComponent } from './features/employees/payroll-page.component';
+import { InvoicesPageComponent } from './features/invoices/invoices-page.component';
+import { ChatPageComponent } from './features/chat/chat-page.component';
+import { BranchesPageComponent } from './features/branches/branches-page.component';
+import { NewsfeedManageComponent } from './features/newsfeed/newsfeed-manage.component';
+import { CompanyDashboardComponent } from './features/dashboard/company-dashboard.component';
+import { SystemSettingsComponent } from './features/settings/system-settings.component';
+import { MenuPageComponent } from './features/menu/menu-page.component';
 import { authGuard, roleGuard } from './core/guards/role.guard';
 
 export const routes: Routes = [
@@ -23,34 +33,18 @@ export const routes: Routes = [
     children: [
       {
         path: 'dashboard',
-        component: WorkspaceModulePageComponent,
-        canActivate: [roleGuard(['SuperAdmin'])],
-        data: {
-          title: 'Tổng quan doanh thu toàn chuỗi',
-          subtitle: 'Theo dõi doanh thu, chi phí nhập hàng, lợi nhuận và hiệu suất từng chi nhánh theo thời gian thực.',
-          moduleKey: 'dashboard',
-          highlights: [
-            'Doanh thu toàn chuỗi theo ngày / tuần / tháng',
-            'So sánh hiệu suất giữa các cơ sở',
-            'Báo cáo lãi lỗ & dòng tiền tổng hợp'
-          ]
-        }
+        component: CompanyDashboardComponent,
+        canActivate: [roleGuard(['SuperAdmin'])]
       },
       {
         path: 'branches',
-        component: WorkspaceModulePageComponent,
-        canActivate: [roleGuard(['SuperAdmin', 'BranchManager'])],
-        data: {
-          title: 'Quản lý cơ sở & chi nhánh',
-          subtitle: 'Quản lý danh sách nhà hàng, giờ mở cửa, hotline, trạng thái hoạt động và điều hành chi nhánh.',
-          moduleKey: 'branches',
-          apiEndpoint: '/api/branches',
-          highlights: [
-            'Danh sách cơ sở & cấu hình chi nhánh',
-            'Theo dõi tình trạng bàn trống / đang phục vụ',
-            'Phân công Quản lý cơ sở'
-          ]
-        }
+        component: BranchesPageComponent,
+        canActivate: [roleGuard(['SuperAdmin', 'BranchManager'])]
+      },
+      {
+        path: 'newsfeed-manage',
+        component: NewsfeedManageComponent,
+        canActivate: [roleGuard(['SuperAdmin', 'BranchManager'])]
       },
       {
         path: 'orders',
@@ -99,19 +93,13 @@ export const routes: Routes = [
       },
       {
         path: 'menu',
-        component: WorkspaceModulePageComponent,
-        canActivate: [roleGuard(['SuperAdmin', 'BranchManager', 'Kitchen'])],
-        data: {
-          title: 'Thực đơn & In menu',
-          subtitle: 'Quản lý danh mục món ăn, giá bán theo cơ sở, bật/tắt trạng thái còn món và xuất PDF in menu.',
-          moduleKey: 'menu',
-          apiEndpoint: '/api/menu-categories',
-          highlights: [
-            'Quản lý món ăn (Thịt nướng, Lẩu, Tokbokki, Combo)',
-            'Cập nhật trạng thái Còn món / Hết món',
-            'Xuất PDF in menu & QR Menu tại bàn'
-          ]
-        }
+        component: MenuPageComponent,
+        canActivate: [roleGuard(['SuperAdmin', 'BranchManager', 'Kitchen'])]
+      },
+      {
+        path: 'staff-management',
+        component: StaffManagementComponent,
+        canActivate: [roleGuard(['SuperAdmin', 'BranchManager'])]
       },
       {
         path: 'employees',
@@ -119,19 +107,19 @@ export const routes: Routes = [
         canActivate: [roleGuard(['SuperAdmin', 'BranchManager', 'Staff', 'Kitchen'])]
       },
       {
+        path: 'attendance',
+        component: AttendanceComponent,
+        canActivate: [roleGuard(['SuperAdmin', 'BranchManager', 'Staff', 'Kitchen'])]
+      },
+      {
+        path: 'payroll',
+        component: PayrollPageComponent,
+        canActivate: [roleGuard(['SuperAdmin', 'BranchManager', 'Staff', 'Kitchen'])]
+      },
+      {
         path: 'invoices',
-        component: WorkspaceModulePageComponent,
-        canActivate: [roleGuard(['SuperAdmin', 'BranchManager'])],
-        data: {
-          title: 'Hóa đơn xuất/nhập & AI OCR',
-          subtitle: 'Quản lý hóa đơn bán hàng, hóa đơn nhập hàng và dùng AI bóc tách dữ liệu hóa đơn giấy.',
-          moduleKey: 'invoices',
-          highlights: [
-            'Hóa đơn bán hàng (Xuất) & chi phí nhập (Mua)',
-            'Tải ảnh/PDF để AI OCR đọc bảng mặt hàng',
-            'Đối soát & lưu chứng từ kế toán'
-          ]
-        }
+        component: InvoicesPageComponent,
+        canActivate: [roleGuard(['SuperAdmin', 'BranchManager'])]
       },
       {
         path: 'inventory-suppliers',
@@ -150,48 +138,18 @@ export const routes: Routes = [
       },
       {
         path: 'chat-notifications',
-        component: WorkspaceModulePageComponent,
-        canActivate: [roleGuard(['BranchManager', 'Staff', 'Kitchen'])],
-        data: {
-          title: 'Chat & Thông báo Realtime',
-          subtitle: 'Trao đổi nhanh giữa Bếp – Phục vụ – Quản lý theo chi nhánh và nhận thông báo đặt bàn, đổi ca.',
-          moduleKey: 'chat-notifications',
-          highlights: [
-            'Kênh chat nội bộ theo chi nhánh & bộ phận',
-            'Thông báo đơn đặt bàn mới & duyệt đổi ca',
-            'Cảnh báo món hoàn thành / hết nguyên liệu'
-          ]
-        }
+        component: ChatPageComponent,
+        canActivate: [roleGuard(['SuperAdmin', 'BranchManager', 'Staff', 'Kitchen'])]
       },
       {
         path: 'reports',
-        component: WorkspaceModulePageComponent,
-        canActivate: [roleGuard(['SuperAdmin'])],
-        data: {
-          title: 'Báo cáo tài chính & Xuất Excel',
-          subtitle: 'Tổng hợp báo cáo cuối tháng toàn chuỗi và xuất file Excel chuẩn kế toán.',
-          moduleKey: 'reports',
-          highlights: [
-            'Bảng kê hóa đơn đầu vào / đầu ra',
-            'Báo cáo doanh thu – chi phí – lợi nhuận',
-            'Xuất báo cáo tổng hợp ra file .xlsx'
-          ]
-        }
+        component: CompanyDashboardComponent,
+        canActivate: [roleGuard(['SuperAdmin'])]
       },
       {
         path: 'settings',
-        component: WorkspaceModulePageComponent,
-        canActivate: [roleGuard(['SuperAdmin'])],
-        data: {
-          title: 'Cài đặt hệ thống',
-          subtitle: 'Quản lý phân quyền vai trò, tài khoản quản lý cơ sở và cấu hình vận hành toàn chuỗi.',
-          moduleKey: 'settings',
-          highlights: [
-            'Phân quyền RBAC theo vai trò',
-            'Quản lý tài khoản Quản lý cơ sở',
-            'Cấu hình thông số chuỗi nhà hàng'
-          ]
-        }
+        component: SystemSettingsComponent,
+        canActivate: [roleGuard(['SuperAdmin'])]
       }
     ]
   },

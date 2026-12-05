@@ -6,6 +6,7 @@
     <PackageReference Include="Volo.Abp.Autofac" Version="$(AbpVersion)" />
     <PackageReference Include="Volo.Abp.AspNetCore.Mvc" Version="$(AbpVersion)" />
     <PackageReference Include="Volo.Abp.Swashbuckle" Version="$(AbpVersion)" />
+    <ProjectReference Include="..\RestaurantManagement.EmployeeService.Application\RestaurantManagement.EmployeeService.Application.csproj" />
     <ProjectReference Include="..\RestaurantManagement.EmployeeService.Application.Contracts\RestaurantManagement.EmployeeService.Application.Contracts.csproj" />
     <ProjectReference Include="..\RestaurantManagement.EmployeeService.EntityFrameworkCore\RestaurantManagement.EmployeeService.EntityFrameworkCore.csproj" />
   </ItemGroup>

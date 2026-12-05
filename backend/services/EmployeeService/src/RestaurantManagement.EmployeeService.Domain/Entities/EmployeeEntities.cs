@@ -3,15 +3,21 @@ using Volo.Abp.Domain.Entities.Auditing;
 
 namespace RestaurantManagement.EmployeeService.Entities;
 
+/// <summary>
+/// Thông tin nhân viên thuộc chi nhánh và cấu hình hình thức trả lương.
+/// </summary>
 public class Employee : FullAuditedAggregateRoot<Guid>
 {
     public Guid UserId { get; set; }
     public Guid BranchId { get; set; }
+    // Mã nhân viên tự sinh theo bộ phận (QL/PV/BP)
     public string EmployeeCode { get; set; } = string.Empty;
     public string FullName { get; set; } = string.Empty;
     public StaffPosition Position { get; set; }
     public ContractType ContractType { get; set; }
+    // Lương tháng cố định (áp dụng cho nhân sự hưởng lương tháng)
     public decimal BaseSalary { get; set; }
+    // Đơn giá lương theo giờ (áp dụng cho nhân sự hưởng lương giờ)
     public decimal HourlyRate { get; set; }
     public DateTime HireDate { get; set; }
     public bool IsActive { get; set; } = true;
@@ -29,6 +35,9 @@ public class Employee : FullAuditedAggregateRoot<Guid>
     }
 }
 
+/// <summary>
+/// Mẫu khung giờ ca làm việc chuẩn theo cơ sở.
+/// </summary>
 public class ShiftTemplate : FullAuditedAggregateRoot<Guid>
 {
     public Guid BranchId { get; set; }
@@ -49,6 +58,9 @@ public class ShiftTemplate : FullAuditedAggregateRoot<Guid>
     }
 }
 
+/// <summary>
+/// Lịch phân công ca làm việc cụ thể của nhân viên theo ngày.
+/// </summary>
 public class WeeklySchedule : FullAuditedAggregateRoot<Guid>
 {
     public Guid BranchId { get; set; }
@@ -63,6 +75,9 @@ public class WeeklySchedule : FullAuditedAggregateRoot<Guid>
     protected WeeklySchedule() { }
 }
 
+/// <summary>
+/// Yêu cầu đổi ca làm việc giữa các nhân viên chờ quản lý duyệt.
+/// </summary>
 public class ShiftSwapRequest : FullAuditedAggregateRoot<Guid>
 {
     public Guid ScheduleId { get; set; }
@@ -75,6 +90,9 @@ public class ShiftSwapRequest : FullAuditedAggregateRoot<Guid>
     protected ShiftSwapRequest() { }
 }
 
+/// <summary>
+/// Dữ liệu chấm công check-in / check-out hàng ngày của nhân viên.
+/// </summary>
 public class Attendance : FullAuditedAggregateRoot<Guid>
 {
     public Guid EmployeeId { get; set; }
@@ -92,6 +110,9 @@ public class Attendance : FullAuditedAggregateRoot<Guid>
     protected Attendance() { }
 }
 
+/// <summary>
+/// Bảng tổng hợp lương tháng, thưởng, phụ cấp và khấu trừ của nhân viên.
+/// </summary>
 public class Payroll : FullAuditedAggregateRoot<Guid>
 {
     public Guid EmployeeId { get; set; }

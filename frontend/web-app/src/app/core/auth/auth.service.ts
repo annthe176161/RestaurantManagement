@@ -9,6 +9,7 @@ export interface UserProfile {
   email?: string;
   name?: string;
   phoneNumber?: string;
+  branchId?: string | null;
   roles: string[];
 }
 

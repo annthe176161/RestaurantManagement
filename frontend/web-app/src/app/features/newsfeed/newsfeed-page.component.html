@@ -20,11 +20,16 @@
         }
       </div>
 
-      <div class="search-box">
+      <div class="search-box" style="display: flex; gap: 10px; align-items: center;">
         <input
           nz-input
           [(ngModel)]="searchText"
           placeholder="Tìm bài viết, cơ sở, ưu đãi..." />
+        @if (canManagePosts) {
+          <a routerLink="/workspace/newsfeed-manage" nz-button nzType="primary">
+            + Đăng bài mới
+          </a>
+        }
       </div>
     </div>
 

@@ -13,6 +13,7 @@ namespace RestaurantManagement.EmployeeService;
     typeof(AbpAutofacModule),
     typeof(AbpAspNetCoreMvcModule),
     typeof(AbpSwashbuckleModule),
+    typeof(EmployeeServiceApplicationModule),
     typeof(EmployeeServiceApplicationContractsModule),
     typeof(EmployeeServiceEntityFrameworkCoreModule)
 )]

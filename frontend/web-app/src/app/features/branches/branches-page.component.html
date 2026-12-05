@@ -1,0 +1,240 @@
+<div class="branches-page">
+  <div class="branches-banner">
+    <div>
+      <h1>Quản lý cơ sở &amp; Phân bổ quyền</h1>
+      <p>
+        Quản lý danh sách các chi nhánh nhà hàng và phân bổ tài khoản nhân sự làm việc đúng phạm vi từng cơ sở.
+      </p>
+    </div>
+
+    <div class="banner-actions">
+      @if (isSuperAdmin()) {
+        <button nz-button nzType="primary" class="btn-crimson" (click)="openCreateModal()">
+          + Thêm cơ sở
+        </button>
+      }
+    </div>
+  </div>
+
+  <nz-tabset class="branches-tabs">
+    <nz-tab nzTitle="Danh sách cơ sở">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width: 100px;">Mã cơ sở</th>
+              <th>Tên cơ sở</th>
+              <th>Địa chỉ</th>
+              <th style="width: 130px;">Điện thoại</th>
+              <th>Quản lý phụ trách</th>
+              <th style="width: 95px;">Nhân sự</th>
+              <th style="width: 90px;">Số bàn</th>
+              @if (isSuperAdmin()) {
+                <th class="col-actions">Thao tác</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (b of branches(); track b.id) {
+              <tr>
+                <td><strong>{{ b.code }}</strong></td>
+                <td><strong>{{ b.name }}</strong></td>
+                <td>{{ b.address }}</td>
+                <td>{{ b.phone }}</td>
+                <td>{{ getBranchManagerNames(b.id) }}</td>
+                <td>{{ getBranchStaffCount(b.id) }} người</td>
+                <td>{{ b.totalTables }} bàn</td>
+                @if (isSuperAdmin()) {
+                  <td class="cell-actions">
+                    <div class="action-btns">
+                      <button
+                        type="button"
+                        class="icon-action-btn"
+                        nz-tooltip
+                        nzTooltipTitle="Chỉnh sửa"
+                        (click)="openEditModal(b)">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M12 20h9" />
+                          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        class="icon-action-btn danger"
+                        nz-tooltip
+                        nzTooltipTitle="Xóa"
+                        nz-popconfirm
+                        nzPopconfirmTitle="Xóa cơ sở này?"
+                        nzOkText="Xóa"
+                        nzCancelText="Hủy"
+                        (nzOnConfirm)="deleteBranch(b)">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="3 6 5 6 21 6" />
+                          <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                          <path d="M10 11v6" />
+                          <path d="M14 11v6" />
+                          <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                        </svg>
+                      </button>
+                    </div>
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="isSuperAdmin() ? 6 : 5" class="empty-row">
+                  Chưa có cơ sở nào. Sếp hãy bấm "+ Thêm cơ sở" để tạo chi nhánh mới.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </nz-tab>
+
+    @if (isSuperAdmin()) {
+      <nz-tab nzTitle="Phân công nhân sự theo cơ sở">
+        <div style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+          <span style="font-size: 13px; color: #6b5b53;">
+            Chọn cơ sở làm việc cho từng <strong>Quản lý</strong> và <strong>Nhân viên</strong> (Phục vụ / Bếp).
+          </span>
+          <nz-select [(ngModel)]="staffFilterPos" style="width: 170px;">
+            <nz-option nzValue="ALL" nzLabel="Tất cả bộ phận"></nz-option>
+            <nz-option nzValue="Quản lý" nzLabel="Quản lý"></nz-option>
+            <nz-option nzValue="Phục vụ" nzLabel="Phục vụ"></nz-option>
+            <nz-option nzValue="Bếp" nzLabel="Bếp"></nz-option>
+          </nz-select>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 100px;">Mã NV</th>
+                <th>Họ tên</th>
+                <th style="width: 130px;">Bộ phận</th>
+                <th style="width: 280px;">Phân công cơ sở</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (emp of filteredStaff; track emp.id) {
+                <tr>
+                  <td><strong>{{ emp.employeeCode }}</strong></td>
+                  <td><strong>{{ emp.fullName }}</strong></td>
+                  <td>
+                    <nz-tag [nzColor]="emp.position === 1 ? 'volcano' : emp.position === 2 ? 'blue' : 'gold'">
+                      {{ emp.positionLabel }}
+                    </nz-tag>
+                  </td>
+                  <td>
+                    <nz-select
+                      [ngModel]="emp.branchId"
+                      (ngModelChange)="assignEmployeeBranch(emp, $event)"
+                      nzPlaceHolder="Chọn cơ sở..."
+                      style="width: 240px;">
+                      @for (b of branches(); track b.id) {
+                        <nz-option [nzValue]="b.id" [nzLabel]="b.name"></nz-option>
+                      }
+                    </nz-select>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4" class="empty-row">Chưa có nhân sự nào. Hãy thêm nhân viên ở mục Quản lý nhân viên.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </nz-tab>
+
+      <nz-tab nzTitle="Phân bổ tài khoản đăng nhập">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tài khoản</th>
+                <th>Họ tên</th>
+                <th>Vai trò</th>
+                <th style="width: 280px;">Cơ sở được phân quyền</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (u of users(); track u.userId) {
+                <tr>
+                  <td><strong>{{ u.userName }}</strong></td>
+                  <td>{{ u.name || '—' }}</td>
+                  <td>
+                    @for (r of u.roles; track r) {
+                      <nz-tag [nzColor]="r === 'SuperAdmin' ? 'volcano' : 'blue'">
+                        {{ auth.getRoleLabel(r) }}
+                      </nz-tag>
+                    }
+                  </td>
+                  <td>
+                    @if (u.roles.includes('SuperAdmin')) {
+                      <nz-tag nzColor="gold">Toàn chuỗi (Tất cả cơ sở)</nz-tag>
+                    } @else {
+                      <nz-select
+                        [ngModel]="u.branchId ?? null"
+                        (ngModelChange)="assignUserBranch(u, $event)"
+                        nzPlaceHolder="Chọn cơ sở..."
+                        style="width: 240px;">
+                        <nz-option [nzValue]="null" nzLabel="Chưa phân bổ"></nz-option>
+                        @for (b of branches(); track b.id) {
+                          <nz-option [nzValue]="b.id" [nzLabel]="b.name"></nz-option>
+                        }
+                      </nz-select>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </nz-tab>
+    }
+  </nz-tabset>
+</div>
+
+<nz-modal
+  [(nzVisible)]="isModalOpen"
+  [nzTitle]="editingBranchId ? 'Cập nhật cơ sở' : 'Thêm cơ sở mới'"
+  [nzFooter]="null"
+  [nzWidth]="480"
+  [nzCentered]="true"
+  (nzOnCancel)="isModalOpen = false">
+  <ng-container *nzModalContent>
+    <div class="modal-form">
+      <div class="form-field">
+        <label>Mã cơ sở</label>
+        <input nz-input nzSize="large" [(ngModel)]="formCode" placeholder="VD: CS01" />
+      </div>
+      <div class="form-field">
+        <label>Tên cơ sở</label>
+        <input nz-input nzSize="large" [(ngModel)]="formName" placeholder="VD: Seoul Garden Cầu Giấy" />
+      </div>
+      <div class="form-field">
+        <label>Địa chỉ</label>
+        <input nz-input nzSize="large" [(ngModel)]="formAddress" placeholder="VD: 123 Trần Duy Hưng, Hà Nội" />
+      </div>
+      <div class="form-field">
+        <label>Số điện thoại</label>
+        <input nz-input nzSize="large" [(ngModel)]="formPhone" placeholder="VD: 0901234567" />
+      </div>
+      <div class="form-field">
+        <label>Số bàn</label>
+        <input nz-input type="number" min="1" nzSize="large" [(ngModel)]="formTotalTables" />
+      </div>
+
+      <div class="modal-actions">
+        <span></span>
+        <div class="right-actions">
+          <button nz-button nzType="default" (click)="isModalOpen = false">Hủy</button>
+          <button nz-button nzType="primary" class="btn-crimson" [nzLoading]="isSaving" (click)="saveBranch()">
+            {{ editingBranchId ? 'Lưu thay đổi' : 'Thêm cơ sở' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+</nz-modal>

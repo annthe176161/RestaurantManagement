@@ -1,5 +1,3 @@
-using AutoMapper;
-using RestaurantManagement.BranchService.Branches;
 using RestaurantManagement.BranchService.Entities;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
@@ -7,14 +5,9 @@ using Volo.Abp.Domain.Repositories;
 
 namespace RestaurantManagement.BranchService.Branches;
 
-public class BranchAutoMapperProfile : Profile
-{
-    public BranchAutoMapperProfile()
-    {
-        CreateMap<Branch, BranchDto>();
-    }
-}
-
+/// <summary>
+/// Dịch vụ xử lý nghiệp vụ cơ sở nhà hàng.
+/// </summary>
 public class BranchAppService : ApplicationService, IBranchAppService
 {
     private readonly IRepository<Branch, Guid> _branchRepository;

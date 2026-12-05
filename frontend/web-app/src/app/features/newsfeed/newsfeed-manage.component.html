@@ -1,0 +1,183 @@
+<div class="nf-manage-page">
+  <div class="nf-banner">
+    <div>
+      <h1>Quản lý bài đăng Newsfeed</h1>
+      <p>
+        @if (isSuperAdmin()) {
+          Sếp có thể đăng bài thông báo, ưu đãi cho toàn chuỗi hoặc riêng từng cơ sở.
+        } @else {
+          Đăng bài khuyến mãi, món mới, sự kiện cho cơ sở {{ branchCtx.activeBranchName() }}.
+        }
+      </p>
+    </div>
+
+    <div class="banner-actions">
+      <a routerLink="/newsfeed" nz-button nzType="default">Xem trang Newsfeed</a>
+      <button nz-button nzType="primary" class="btn-crimson" (click)="openCreateModal()">
+        + Đăng bài mới
+      </button>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width: 190px;">Phạm vi / Cơ sở</th>
+          <th style="width: 120px;">Chủ đề</th>
+          <th>Tiêu đề bài viết</th>
+          <th style="width: 150px;">Người đăng</th>
+          <th style="width: 160px;">Thời gian</th>
+          <th class="col-actions">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (p of posts(); track p.id) {
+          <tr>
+            <td>
+              <nz-tag [nzColor]="p.branchId ? 'blue' : 'volcano'">
+                {{ p.branchName }}
+              </nz-tag>
+            </td>
+            <td>
+              <nz-tag nzColor="gold">{{ p.category }}</nz-tag>
+            </td>
+            <td>
+              <strong>{{ p.title }}</strong>
+              <div class="post-excerpt">{{ p.content }}</div>
+            </td>
+            <td>{{ p.authorName }}</td>
+            <td>{{ p.publishedAt }}</td>
+            <td class="cell-actions">
+              <div class="action-btns">
+                <button
+                  type="button"
+                  class="icon-action-btn"
+                  nz-tooltip
+                  nzTooltipTitle="Chỉnh sửa"
+                  (click)="openEditModal(p)">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="icon-action-btn danger"
+                  nz-tooltip
+                  nzTooltipTitle="Xóa"
+                  nz-popconfirm
+                  nzPopconfirmTitle="Xóa bài viết này khỏi Newsfeed?"
+                  nzOkText="Xóa"
+                  nzCancelText="Hủy"
+                  (nzOnConfirm)="deletePost(p)">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="3 6 5 6 21 6" />
+                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                    <path d="M10 11v6" />
+                    <path d="M14 11v6" />
+                    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                  </svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6" class="empty-row">
+              Chưa có bài đăng nào. Hãy bấm "+ Đăng bài mới" để xuất bản bài đầu tiên lên Newsfeed.
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<nz-modal
+  [(nzVisible)]="isModalOpen"
+  [nzTitle]="editingId ? 'Chỉnh sửa bài viết' : 'Đăng bài lên Newsfeed'"
+  [nzFooter]="null"
+  [nzWidth]="620"
+  [nzCentered]="true"
+  (nzOnCancel)="isModalOpen = false">
+  <ng-container *nzModalContent>
+    <div class="modal-form">
+      @if (isSuperAdmin()) {
+        <div class="form-field">
+          <label>Phạm vi đăng bài</label>
+          <nz-select [(ngModel)]="formBranchId" nzSize="large">
+            <nz-option [nzValue]="null" nzLabel="Toàn chuỗi Seoul Garden"></nz-option>
+            @for (b of branchCtx.branches(); track b.id) {
+              <nz-option [nzValue]="b.id" [nzLabel]="b.name"></nz-option>
+            }
+          </nz-select>
+        </div>
+      } @else {
+        <div class="form-field">
+          <label>Cơ sở đăng bài</label>
+          <input nz-input nzSize="large" [value]="branchCtx.activeBranchName()" [disabled]="true" />
+        </div>
+      }
+
+      <div class="form-field">
+        <label>Chủ đề</label>
+        <nz-select [(ngModel)]="formCategory" nzSize="large">
+          @for (c of categories; track c) {
+            <nz-option [nzValue]="c" [nzLabel]="c"></nz-option>
+          }
+        </nz-select>
+      </div>
+
+      <div class="form-field">
+        <label>Tiêu đề bài viết</label>
+        <input nz-input nzSize="large" [(ngModel)]="formTitle" placeholder="VD: Ưu đãi cuối tuần giảm 20%..." />
+      </div>
+
+      <div class="form-field">
+        <label>Nội dung chi tiết</label>
+        <textarea
+          nz-input
+          rows="4"
+          [(ngModel)]="formContent"
+          placeholder="Nhập nội dung bài viết cho khách hàng..."></textarea>
+      </div>
+
+      <div class="form-field">
+        <label>Ảnh / Video đính kèm</label>
+        <div style="display: flex; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; align-items: center;">
+          <label class="upload-folder-btn">
+            <input type="file" accept="image/*" (change)="onImageSelected($event)" hidden />
+            <span>{{ isUploading ? 'Đang tải ảnh...' : 'Chọn ảnh từ thư mục' }}</span>
+          </label>
+          @for (img of sampleImages; track img.url) {
+            <button
+              type="button"
+              nz-button
+              nzSize="small"
+              (click)="formMediaType = 'image'; formMediaUrl = img.url">
+              {{ img.label }}
+            </button>
+          }
+        </div>
+        <input nz-input nzSize="large" [(ngModel)]="formMediaUrl" placeholder="Đường dẫn ảnh hoặc chọn từ thư mục..." />
+        @if (formMediaUrl) {
+          <img
+            [src]="resolvePreviewUrl(formMediaUrl)"
+            alt="Preview"
+            style="margin-top: 8px; max-height: 150px; border-radius: 8px; object-fit: cover; border: 1px solid #eadfd4;" />
+        }
+      </div>
+
+      <div class="modal-actions">
+        <span></span>
+        <div class="right-actions">
+          <button nz-button nzType="default" (click)="isModalOpen = false">Hủy</button>
+          <button nz-button nzType="primary" class="btn-crimson" [nzLoading]="isSaving" (click)="savePost()">
+            {{ editingId ? 'Lưu thay đổi' : 'Đăng bài ngay' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+</nz-modal>

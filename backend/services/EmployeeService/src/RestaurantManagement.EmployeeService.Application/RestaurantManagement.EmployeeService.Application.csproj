@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>RestaurantManagement.EmployeeService</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Volo.Abp.Ddd.Application" Version="$(AbpVersion)" />
+    <PackageReference Include="Volo.Abp.AutoMapper" Version="$(AbpVersion)" />
+    <ProjectReference Include="..\RestaurantManagement.EmployeeService.Domain\RestaurantManagement.EmployeeService.Domain.csproj" />
+    <ProjectReference Include="..\RestaurantManagement.EmployeeService.Application.Contracts\RestaurantManagement.EmployeeService.Application.Contracts.csproj" />
+  </ItemGroup>
+</Project>

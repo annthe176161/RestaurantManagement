@@ -1,0 +1,203 @@
+<div class="attendance-page">
+  <div class="attendance-banner">
+    <div>
+      <h1>Chấm công nhân viên</h1>
+      <p>
+        Ghi nhận giờ vào / giờ ra thực tế hằng ngày để tự động tổng hợp công và tính lương tháng.
+      </p>
+    </div>
+
+    <div class="banner-actions">
+      <input
+        nz-input
+        type="date"
+        [(ngModel)]="selectedDate"
+        (ngModelChange)="loadAttendances()"
+        class="date-picker-input" />
+    </div>
+  </div>
+
+  <div class="attendance-toolbar">
+    <div class="toolbar-summary">
+      Ngày: <strong>{{ selectedDate }}</strong> · Tổng: <strong>{{ items().length }}</strong> nhân viên
+    </div>
+
+    <div class="filter-group">
+      <input
+        nz-input
+        nzSize="large"
+        [(ngModel)]="searchKeyword"
+        (ngModelChange)="onFilterChange()"
+        placeholder="Tìm tên hoặc mã NV..."
+        class="search-input" />
+      <nz-select
+        [(ngModel)]="selectedPosition"
+        (ngModelChange)="onFilterChange()"
+        nzSize="large"
+        class="position-select">
+        <nz-option nzValue="ALL" nzLabel="Tất cả bộ phận"></nz-option>
+        <nz-option nzValue="Quản lý" nzLabel="Quản lý"></nz-option>
+        <nz-option nzValue="Phục vụ" nzLabel="Phục vụ"></nz-option>
+        <nz-option nzValue="Bếp" nzLabel="Bếp"></nz-option>
+      </nz-select>
+    </div>
+  </div>
+
+  <div class="attendance-table-wrap">
+    <table class="attendance-table">
+      <thead>
+        <tr>
+          <th>Nhân viên</th>
+          <th>Ca dự kiến</th>
+          <th>Giờ vào</th>
+          <th>Giờ ra</th>
+          <th>Giờ làm</th>
+          <th>Trạng thái</th>
+          <th class="col-actions">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of pagedItems; track item.employeeId) {
+          <tr>
+            <td>
+              <div class="emp-info">
+                <nz-avatar [nzSize]="34" [nzText]="item.fullName.charAt(0)" class="emp-avatar"></nz-avatar>
+                <div>
+                  <div class="emp-name">{{ item.fullName }}</div>
+                  <div class="emp-meta">
+                    <span>{{ item.employeeCode }}</span>
+                    <span>·</span>
+                    <span>{{ item.positionLabel }}</span>
+                  </div>
+                </div>
+              </div>
+            </td>
+            <td>
+              @if (item.isScheduledOff) {
+                <nz-tag nzColor="error">Nghỉ làm</nz-tag>
+              } @else if (item.scheduledStart && item.scheduledEnd) {
+                <span>{{ item.scheduledStart }} – {{ item.scheduledEnd }}</span>
+              } @else {
+                <span class="muted-text">Chưa xếp ca</span>
+              }
+            </td>
+            <td>
+              <strong>{{ item.checkInTime || '—' }}</strong>
+              @if (item.lateMinutes > 0) {
+                <div class="late-badge">Muộn {{ item.lateMinutes }}p</div>
+              }
+            </td>
+            <td>
+              <strong>{{ item.checkOutTime || '—' }}</strong>
+            </td>
+            <td class="worked-hours">
+              {{ item.workedHours > 0 ? item.workedHours + ' giờ' : '—' }}
+            </td>
+            <td>
+              <nz-tag
+                [nzColor]="
+                  item.statusLabel === 'Đã hoàn thành'
+                    ? 'success'
+                    : item.statusLabel === 'Đang làm'
+                      ? 'processing'
+                      : item.statusLabel === 'Nghỉ làm'
+                        ? 'error'
+                        : 'default'
+                ">
+                {{ item.statusLabel }}
+              </nz-tag>
+            </td>
+            <td class="cell-actions">
+              <div class="action-btns">
+                @if (!item.checkInTime && !item.isScheduledOff) {
+                  <button nz-button nzType="primary" nzSize="small" class="btn-crimson" (click)="checkIn(item)">
+                    Check-in
+                  </button>
+                }
+                @if (item.checkInTime && !item.checkOutTime) {
+                  <button nz-button nzType="default" nzSize="small" (click)="checkOut(item)">
+                    Check-out
+                  </button>
+                }
+                @if (canEdit()) {
+                  <button nz-button nzType="default" nzSize="small" (click)="openEditModal(item)">
+                    Sửa giờ
+                  </button>
+                }
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="7" class="empty-row">Chưa có dữ liệu nhân viên để chấm công.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (filteredItems.length > 0) {
+    <div class="attendance-pagination">
+      <span class="pagination-summary">
+        Hiển thị {{ pagedItems.length }} / {{ filteredItems.length }} nhân viên
+      </span>
+      <nz-pagination
+        [nzPageIndex]="pageIndex"
+        [nzTotal]="filteredItems.length"
+        [nzPageSize]="pageSize"
+        [nzPageSizeOptions]="pageSizeOptions"
+        nzShowSizeChanger
+        (nzPageIndexChange)="onPageIndexChange($event)"
+        (nzPageSizeChange)="onPageSizeChange($event)">
+      </nz-pagination>
+    </div>
+  }
+</div>
+
+<nz-modal
+  [(nzVisible)]="isEditModalOpen"
+  nzTitle="Chỉnh sửa giờ chấm công"
+  [nzFooter]="null"
+  [nzWidth]="420"
+  [nzCentered]="true"
+  (nzOnCancel)="isEditModalOpen = false">
+  <ng-container *nzModalContent>
+    @if (editingItem) {
+      <div class="modal-form">
+        <div class="modal-target">
+          <strong>{{ editingItem.fullName }}</strong> ({{ editingItem.employeeCode }}) · {{ selectedDate }}
+        </div>
+        <div class="form-field">
+          <label>Giờ vào (Check-in)</label>
+          <nz-select [(ngModel)]="editCheckIn" nzShowSearch nzSize="large" style="width: 100%;">
+            @for (t of timeDropdownOptions; track t) {
+              <nz-option [nzValue]="t" [nzLabel]="t"></nz-option>
+            }
+          </nz-select>
+        </div>
+        <div class="form-field">
+          <label>Giờ ra (Check-out)</label>
+          <nz-select [(ngModel)]="editCheckOut" nzShowSearch nzSize="large" style="width: 100%;">
+            @for (t of timeDropdownOptions; track t) {
+              <nz-option [nzValue]="t" [nzLabel]="t"></nz-option>
+            }
+          </nz-select>
+        </div>
+        <div class="modal-actions">
+          <span></span>
+          <div class="right-actions">
+            <button nz-button nzType="default" (click)="isEditModalOpen = false">Hủy</button>
+            <button
+              nz-button
+              nzType="primary"
+              class="btn-crimson"
+              [nzLoading]="isSavingEdit"
+              (click)="saveManualAttendance()">
+              Lưu chấm công
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+  </ng-container>
+</nz-modal>
